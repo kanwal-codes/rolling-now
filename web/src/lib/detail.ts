@@ -20,7 +20,7 @@ type TMDetail = {
   spoken_languages: { english_name: string }[];
   credits?: {
     cast: { id: number; name: string; character: string; profile_path: string | null }[];
-    crew: { id: number; name: string; job: string }[];
+    crew: { id: number; name: string; job: string; profile_path?: string | null }[];
   };
   images?: { logos: { file_path: string; iso_639_1: string | null; vote_average: number }[] };
   similar?: { results: { id: number; title: string; release_date?: string; overview: string; poster_path: string | null; backdrop_path: string | null }[] };
@@ -45,6 +45,17 @@ function availabilityFrom(results: NonNullable<TMDetail["watch/providers"]>["res
       { link: r.link, flatrate: prov(r.flatrate), free: prov(r.free), ads: prov(r.ads), rent: prov(r.rent), buy: prov(r.buy) },
     ]),
   );
+}
+
+// The behind-the-camera credits worth listing, in the order they are shown.
+const KEY_JOBS = ["Director", "Screenplay", "Writer", "Producer", "Director of Photography", "Original Music Composer", "Editor"];
+function keyCrew(crew: { id: number; name: string; job: string; profile_path?: string | null }[]) {
+  const seen = new Set<string>();
+  return crew
+    .filter((c) => KEY_JOBS.includes(c.job) && !seen.has(`${c.id}:${c.job}`) && seen.add(`${c.id}:${c.job}`))
+    .sort((a, b) => KEY_JOBS.indexOf(a.job) - KEY_JOBS.indexOf(b.job))
+    .slice(0, 16)
+    .map((c) => ({ id: String(c.id), name: c.name, role: c.job, photo: img(c.profile_path ?? null, "w185") }));
 }
 
 export async function getFilmDetail(id: string): Promise<FilmDetail | null> {
@@ -97,7 +108,8 @@ export async function getFilmDetail(id: string): Promise<FilmDetail | null> {
       logo: img(logos[0]?.file_path ?? null, "w500"),
       genres: d.genres.map((g) => g.name),
       directors: (d.credits?.crew ?? []).filter((c) => c.job === "Director").map((c) => ({ id: String(c.id), name: c.name })),
-      cast: (d.credits?.cast ?? []).slice(0, 9).map((c) => ({ id: String(c.id), name: c.name, role: c.character, photo: img(c.profile_path, "w185") })),
+      cast: (d.credits?.cast ?? []).slice(0, 40).map((c) => ({ id: String(c.id), name: c.name, role: c.character, photo: img(c.profile_path, "w185") })),
+      crew: keyCrew(d.credits?.crew ?? []),
       score: Math.round(d.vote_average * 10) / 10,
       votes: d.vote_count,
       certification: cert,

@@ -21,14 +21,18 @@ export function PosterCard({ film, width = 176, note }: { film: Film; width?: nu
       style={{ width }}
       aria-label={`${film.title}${film.year ? `, ${film.year}` : ""}`}
     >
-      <div data-fly className="relative aspect-[2/3] overflow-hidden rounded-[14px] bg-surface ring-1 ring-white/10 transition-shadow duration-300 group-hover:ring-2 group-hover:ring-white">
+      <div data-fly className="relative aspect-[2/3] overflow-hidden rounded-[14px] skeleton ring-1 ring-white/10 transition-shadow duration-300 group-hover:ring-2 group-hover:ring-white">
         {film.poster ? (
           <Image
             src={film.poster}
             alt=""
             fill
             sizes={`${width}px`}
-            className="object-cover object-top transition-transform duration-500 group-hover:scale-[1.04]"
+            ref={(img) => {
+              if (img?.complete) img.dataset.loaded = "1"; // already there before the page woke up, so onLoad will not fire
+            }}
+            onLoad={(e) => (e.currentTarget.dataset.loaded = "1")}
+            className="object-cover object-top opacity-0 transition-[opacity,scale] duration-500 group-hover:scale-[1.04] data-[loaded]:opacity-100"
           />
         ) : (
           <span className="absolute inset-0 grid place-items-center p-4 text-center text-sm text-white/60">{film.title}</span>

@@ -8,12 +8,14 @@ import type { Film } from "@/lib/types";
 import { useFilmOpener } from "./film-provider";
 import { library, useLibrary } from "@/lib/library";
 import { useSettings } from "@/lib/settings";
+import { PopIcon } from "./pop-icon";
 
 const ease = [0.16, 1, 0.3, 1] as const;
 
 export function Hero({ picks }: { picks: Film[] }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [swapped, setSwapped] = useState(false); // the title only animates in when the featured film changes, never on first load
   const reduce = useReducedMotion();
   const { open, isOpen } = useFilmOpener();
   const lib = useLibrary();
@@ -23,7 +25,10 @@ export function Hero({ picks }: { picks: Film[] }) {
 
   useEffect(() => {
     if (paused || isOpen || reduce || noAutoplay || picks.length < 2) return;
-    const t = setInterval(() => setIndex((i) => (i + 1) % picks.length), 9000);
+    const t = setInterval(() => {
+      setSwapped(true);
+      setIndex((i) => (i + 1) % picks.length);
+    }, 9000);
     return () => clearInterval(t);
   }, [paused, isOpen, reduce, noAutoplay, picks.length]);
 
@@ -59,7 +64,7 @@ export function Hero({ picks }: { picks: Film[] }) {
         <div className="flex items-end justify-between gap-10">
           <motion.div
             key={film.id}
-            initial={reduce ? false : { opacity: 0, y: 14 }}
+            initial={reduce || !swapped ? false : { opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, ease, delay: 0.15 }}
             className="max-w-[640px]"
@@ -97,7 +102,7 @@ export function Hero({ picks }: { picks: Film[] }) {
                   lib[film.id]?.saved ? "bg-white text-black" : "bg-white/10 text-white hover:bg-white/20"
                 }`}
               >
-                {lib[film.id]?.saved ? <Check size={20} weight="bold" /> : <Plus size={20} />}
+                <PopIcon on={!!lib[film.id]?.saved}>{lib[film.id]?.saved ? <Check size={20} weight="bold" /> : <Plus size={20} />}</PopIcon>
               </button>
             </div>
           </motion.div>
@@ -110,7 +115,10 @@ export function Hero({ picks }: { picks: Film[] }) {
                 role="tab"
                 aria-selected={i === index}
                 aria-label={p.title}
-                onClick={() => setIndex(i)}
+                onClick={() => {
+                  setSwapped(true);
+                  setIndex(i);
+                }}
                 className={`h-1.5 rounded-full transition-all duration-500 ${
                   i === index ? "w-7 bg-white" : "w-1.5 bg-white/40 hover:bg-white/70"
                 }`}
@@ -129,15 +137,18 @@ export function Hero({ picks }: { picks: Film[] }) {
                 onClick={() => open(p, "thumb")}
                 onMouseEnter={() => {
                   if (hoverTimer.current) clearTimeout(hoverTimer.current);
-                  hoverTimer.current = setTimeout(() => setIndex(i), 160);
+                  hoverTimer.current = setTimeout(() => {
+                    setSwapped(true);
+                    setIndex(i);
+                  }, 160);
                 }}
                 onMouseLeave={() => hoverTimer.current && clearTimeout(hoverTimer.current)}
-                onFocus={() => setIndex(i)}
+                onFocus={() => {
+                  setSwapped(true);
+                  setIndex(i);
+                }}
                 aria-label={`Open ${p.title}`}
                 aria-current={i === index}
-                initial={reduce ? false : { opacity: 0, y: 18 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, ease, delay: 0.3 + i * 0.06 }}
                 className="group w-[300px] shrink-0 text-left"
               >
                 <motion.div

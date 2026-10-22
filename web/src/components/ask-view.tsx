@@ -9,6 +9,7 @@ import { emptyCriteria, uiMoods, type AskError, type AskResponse, type AskResult
 import { library, useLibrary } from "@/lib/library";
 import { flyFrom, preloadFilm } from "@/lib/fly";
 import { useFilmOpener } from "./film-provider";
+import { PopIcon } from "./pop-icon";
 
 const ease = [0.16, 1, 0.3, 1] as const;
 const suggestions = ["Something cozy and short", "A romance, nothing sad", "Funny, under 90 minutes", "Surprise me"];
@@ -59,7 +60,7 @@ function Row({ r, onHide, index }: { r: AskResult; onHide: () => void; index: nu
         <p className="mt-4 max-w-[52ch] text-base font-light leading-relaxed text-white/85">{r.explanation}</p>
         <div className="mt-6 flex items-center gap-2">
           <button type="button" aria-label="Loved it" title="Loved it" aria-pressed={entry?.rating === "love"} onClick={() => library.setRating(r.film, "love", { moods: uiMoods(r.moods) })} className={`${icon} ${entry?.rating === "love" ? on : ""}`}>
-            <Heart size={20} weight={entry?.rating === "love" ? "fill" : "regular"} />
+            <PopIcon on={entry?.rating === "love"}><Heart size={20} weight={entry?.rating === "love" ? "fill" : "regular"} /></PopIcon>
           </button>
           <button type="button" aria-label="Not for me" title="Not for me" aria-pressed={entry?.rating === "pass"} onClick={() => { library.setRating(r.film, "pass", { moods: uiMoods(r.moods) }); onHide(); }} className={`${icon} ${entry?.rating === "pass" ? on : ""}`}>
             <X size={20} />
@@ -68,7 +69,7 @@ function Row({ r, onHide, index }: { r: AskResult; onHide: () => void; index: nu
             <Clock size={20} />
           </button>
           <button type="button" aria-label="Watchlist" title="Watchlist" aria-pressed={!!entry?.saved} onClick={() => library.toggleSaved(r.film, { moods: uiMoods(r.moods) })} className={`${icon} ml-2 ${entry?.saved ? on : ""}`}>
-            {entry?.saved ? <Check size={20} weight="bold" /> : <BookmarkSimple size={20} />}
+            <PopIcon on={!!entry?.saved}>{entry?.saved ? <Check size={20} weight="bold" /> : <BookmarkSimple size={20} />}</PopIcon>
           </button>
         </div>
       </div>

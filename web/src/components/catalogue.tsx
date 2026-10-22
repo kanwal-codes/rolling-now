@@ -4,19 +4,22 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { MOODS, type Film, type Home, type MoodKey } from "@/lib/types";
 import { PosterCard } from "./poster-card";
+import { Reveal, stagger } from "./reveal";
 
 type Tab = "all" | MoodKey;
 
 function Row({ title, films, id }: { title: string; films: Film[]; id?: string }) {
   return (
-    <section id={id} className="scroll-mt-40">
-      <h3 className="mb-5 text-2xl font-light tracking-tight">{title}</h3>
+    <Reveal as="section" id={id} className="scroll-mt-40">
+      <h3 className="reveal-item mb-5 text-2xl font-light tracking-tight">{title}</h3>
       <div className="no-scrollbar -mx-2 flex gap-5 overflow-x-auto px-2 pb-4 pt-2">
-        {films.map((f) => (
-          <PosterCard key={f.id} film={f} />
+        {films.map((f, i) => (
+          <div key={f.id} className="reveal-item shrink-0" style={stagger(i + 1)}>
+            <PosterCard film={f} />
+          </div>
         ))}
       </div>
-    </section>
+    </Reveal>
   );
 }
 

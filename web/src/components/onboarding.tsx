@@ -64,7 +64,7 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
         </div>
       </header>
 
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="wait" initial={false}>
         <motion.main
           key={step}
           initial={reduce ? false : { opacity: 0, y: 18 }}

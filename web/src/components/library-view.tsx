@@ -8,6 +8,7 @@ import { shortDate } from "@/lib/dates";
 import { ListsView } from "./lists-view";
 import { MOODS } from "@/lib/types";
 import { PosterCard } from "./poster-card";
+import { ConfirmDialog } from "./confirm-dialog";
 
 type Tab = "watchlist" | "lists" | "reminders" | "loved" | "watched" | "taste";
 type FilmTab = Exclude<Tab, "taste" | "lists">;
@@ -87,17 +88,10 @@ function Taste({ entries }: { entries: Entry[] }) {
           </ul>
         )}
         <div className="mt-14">
-          {confirm ? (
-            <div className="flex items-center gap-3">
-              <span className="text-base font-light text-white/70">Clear everything you saved and rated?</span>
-              <button type="button" onClick={() => { library.reset(); setConfirm(false); }} className="rounded-full bg-white px-6 py-2.5 text-[15px] font-medium text-black">Clear</button>
-              <button type="button" onClick={() => setConfirm(false)} className="rounded-full px-6 py-2.5 text-[15px] text-white/75 ring-1 ring-white/20 hover:bg-white/10">Keep</button>
-            </div>
-          ) : (
-            <button type="button" onClick={() => setConfirm(true)} className="rounded-full px-6 py-2.5 text-[15px] text-white/75 ring-1 ring-white/20 transition-colors hover:bg-white/10">
-              Reset my taste
-            </button>
-          )}
+          <button type="button" onClick={() => setConfirm(true)} className="rounded-full px-6 py-2.5 text-[15px] text-white/75 ring-1 ring-white/20 transition-colors hover:bg-white/10">
+            Reset my taste
+          </button>
+          <ConfirmDialog open={confirm} title="Reset your taste?" body="Everything you saved, watched and rated will be cleared, and your picks start from scratch." confirm="Reset" onConfirm={() => { library.reset(); setConfirm(false); }} onCancel={() => setConfirm(false)} />
         </div>
       </section>
     </div>

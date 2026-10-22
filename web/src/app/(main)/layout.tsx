@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { FilmProvider } from "@/components/film-provider";
 import { PillNav } from "@/components/pill-nav";
+import { BackToTop } from "@/components/back-to-top";
+import { Toaster } from "@/components/toaster";
 
 export default function MainLayout({ children }: LayoutProps<"/">) {
   return (
@@ -9,6 +11,8 @@ export default function MainLayout({ children }: LayoutProps<"/">) {
         <PillNav />
       </Suspense>
       {children}
+      <BackToTop />
+      <Toaster />
     </FilmProvider>
   );
 }

@@ -36,6 +36,7 @@ export function Reel({ className }: { className?: string }) {
 export function PillNav() {
   const path = usePathname();
   const searching = path.startsWith("/search");
+  const detail = path.startsWith("/person/"); // a person's page is a detail page like a film's: no bar, just a Back button
   const router = useRouter();
   const reduce = useReducedMotion();
   const [open, setOpen] = useState(false);
@@ -48,7 +49,7 @@ export function PillNav() {
   };
   const fade = { initial: reduce ? false : { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.25, delay: 0.12 } } as const;
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-6 z-50 px-10 transition-[opacity,transform,visibility] duration-300 ease-out in-data-[tabs-stuck=true]:invisible in-data-[tabs-stuck=true]:-translate-y-6 in-data-[tabs-stuck=true]:opacity-0 in-data-[film-open=true]:invisible in-data-[film-open=true]:opacity-0 motion-reduce:transition-none">
+    <header inert={detail} className={`pointer-events-none fixed inset-x-0 top-6 z-50 px-10 transition-[opacity,transform,visibility] duration-300 ease-out ${detail ? "invisible -translate-y-6 opacity-0" : ""} in-data-[tabs-stuck=true]:invisible in-data-[tabs-stuck=true]:-translate-y-6 in-data-[tabs-stuck=true]:opacity-0 in-data-[film-open=true]:invisible in-data-[film-open=true]:opacity-0 motion-reduce:transition-none`}>
       <div className="mx-auto grid max-w-[1600px] grid-cols-[1fr_auto_1fr] items-center">
         <Link
           href="/"

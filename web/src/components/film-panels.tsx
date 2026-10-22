@@ -7,7 +7,7 @@ import { VERDICTS, library, type Entry, type Meta, type Verdict } from "@/lib/li
 import { collections, useCollections } from "@/lib/collections";
 
 export const panel =
-  "absolute bottom-full left-0 z-20 mb-4 w-[min(520px,90vw)] rounded-3xl bg-black/70 p-5 text-white ring-1 ring-white/15 backdrop-blur-2xl";
+  "pop-in absolute bottom-full left-0 z-20 mb-4 w-[min(520px,90vw)] rounded-3xl bg-black/70 p-5 text-white ring-1 ring-white/15 backdrop-blur-2xl";
 
 export function VerdictPanel({ film, entry, meta, onClose }: { film: Film; entry?: Entry; meta: Meta; onClose: () => void }) {
   return (

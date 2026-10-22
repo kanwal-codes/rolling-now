@@ -74,7 +74,8 @@ export type Vibe = {
 export type FilmDetail = Film & {
   genres: string[];
   directors: Credit[];
-  cast: Person[];
+  cast: Person[]; // billing order, up to 40
+  crew?: Person[]; // the key behind-the-camera credits; role holds the job
   score?: number;
   votes?: number;
   certification?: string;

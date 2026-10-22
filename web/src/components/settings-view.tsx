@@ -7,15 +7,17 @@ import { REGIONS } from "@/lib/types";
 import { settings, useSettings } from "@/lib/settings";
 import { library } from "@/lib/library";
 import { collections } from "@/lib/collections";
+import { ConfirmDialog } from "./confirm-dialog";
+import { Reveal } from "./reveal";
 
 const KEYS = ["rolling-now.settings", "rolling-now.library", "rolling-now.collections"];
 
 function Section({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
-    <section id={id} className="border-t border-white/10 py-12">
-      <h2 className="mb-8 text-3xl font-light tracking-tight">{title}</h2>
-      <div className="flex flex-col gap-8">{children}</div>
-    </section>
+    <Reveal as="section" id={id} className="border-t border-white/10 py-12">
+      <h2 className="reveal-item mb-8 text-3xl font-light tracking-tight">{title}</h2>
+      <div className="reveal-item flex flex-col gap-8" style={{ ["--i" as string]: 1 }}>{children}</div>
+    </Reveal>
   );
 }
 
@@ -134,14 +136,8 @@ export function SettingsView() {
           </Row>
           {note && <p role="status" className="text-[15px] text-white/70">{note}</p>}
           <Row label="Delete everything" hint="Clears your library, lists, reminders and settings from this browser. This cannot be undone.">
-            {confirm ? (
-              <div className="flex items-center gap-3">
-                <button type="button" onClick={wipe} className="rounded-full bg-white px-6 py-2.5 text-[15px] font-medium text-black">Delete</button>
-                <button type="button" onClick={() => setConfirm(false)} className={btn}>Keep</button>
-              </div>
-            ) : (
-              <button type="button" onClick={() => setConfirm(true)} className={btn}>Delete my data</button>
-            )}
+            <button type="button" onClick={() => setConfirm(true)} className={btn}>Delete my data</button>
+            <ConfirmDialog open={confirm} title="Delete everything?" body="Your library, lists, reminders and settings will be cleared from this browser. This cannot be undone." confirm="Delete" onConfirm={wipe} onCancel={() => setConfirm(false)} />
           </Row>
         </Section>
 

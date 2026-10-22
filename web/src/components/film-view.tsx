@@ -10,10 +10,11 @@ import { VERDICTS, library, useLibrary } from "@/lib/library";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSettings } from "@/lib/settings";
 import { PosterCard } from "./poster-card";
-import { useStageSnap } from "./use-stage-snap";
 import { useFilmOpener } from "./film-provider";
+import { PopIcon } from "./pop-icon";
 import { ListPanel, VerdictPanel } from "./film-panels";
 import { ProviderLogo } from "./provider-tile";
+import { CastSheet, FullCastButton, PersonRow, STARRING } from "./cast-sheet";
 
 const ease = [0.16, 1, 0.3, 1] as const;
 
@@ -182,7 +183,7 @@ function WatchLine({ detail }: { detail: FilmDetail }) {
 }
 
 /** The second screen: how it feels on the left, who is in it on the right. Everything here also appears further down the page. */
-function MoreScene({ film, detail }: { film: Film; detail: FilmDetail }) {
+function MoreScene({ film, detail, onCast }: { film: Film; detail: FilmDetail; onCast: () => void }) {
   const { go } = useFilmOpener();
   const v = detail.vibe;
   const moods = v && v.moods.length > 0 ? v.moods.map(label) : detail.moods.map((m) => MOODS.find((x) => x.key === m)?.label ?? m);
@@ -223,20 +224,13 @@ function MoreScene({ film, detail }: { film: Film; detail: FilmDetail }) {
         <div className="w-[380px] shrink-0">
           <p className={kicker}>Starring</p>
           <ul className="flex flex-col gap-5">
-            {detail.cast.slice(0, 5).map((c) => (
+            {detail.cast.slice(0, STARRING).map((c) => (
               <li key={c.id + c.role}>
-                <a href={`/person/${c.id}`} onClick={(e) => { e.preventDefault(); go(`/person/${c.id}`); }} className="group flex items-center gap-4">
-                  <span className="relative size-14 shrink-0 overflow-hidden rounded-full bg-white/10 ring-1 ring-white/20">
-                    {c.photo && <Image src={c.photo} alt="" fill sizes="56px" className="object-cover" />}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-lg group-hover:underline group-hover:decoration-white/30 group-hover:underline-offset-4">{c.name}</span>
-                    <span className="block truncate text-sm font-light text-white/60">{c.role}</span>
-                  </span>
-                </a>
+                <PersonRow p={c} go={go} large />
               </li>
             ))}
           </ul>
+          <FullCastButton detail={detail} onOpen={onCast} />
         </div>
       )}
     </div>
@@ -273,6 +267,7 @@ export function FilmView({
   const taste = { moods, directors: detail?.directors.map((d) => d.name) };
   const { go } = useFilmOpener();
   const [open, setOpen] = useState<"verdict" | "list" | null>(null);
+  const [castOpen, setCastOpen] = useState(false);
   const actions = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -304,7 +299,15 @@ export function FilmView({
   const secondY = useTransform(scrollYProgress, [0.45, 1], [reduce ? 0 : 48, 0]);
   const scrimOpacity = useTransform(scrollYProgress, [0.1, 0.7], [0, 1]);
   const staged = wide && !!detail;
-  useStageSnap({ stage, scroller, enabled: staged, reduce });
+  // The pinned hero rests on its two screens and the page below by the browser's own snapping: no scroll hijacking, and it gives way if you keep going.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!staged || !el) return;
+    el.style.scrollSnapType = "y proximity";
+    return () => {
+      el.style.scrollSnapType = "";
+    };
+  }, [staged]);
 
   const runtime = detail?.runtime ?? film.runtime;
   const meta = [film.year || null, runtime ? `${runtime} min` : null, detail?.certification, detail?.genres.slice(0, 3).join(", ")]
@@ -328,7 +331,7 @@ export function FilmView({
           animate={{ opacity: 1 }}
           transition={{ duration: 1.2, delay: 0.3 + lead }}
         >
-          <Image src={heroSrc} alt="" fill sizes="25vw" className="scale-125 object-cover opacity-50 blur-[90px] saturate-150" />
+          <Image src={heroSrc} alt="" fill sizes="25vw" className="scale-125 object-cover opacity-50 blur-[60px] saturate-150" />
           <div className="absolute inset-0 bg-ground/45" />
         </motion.div>
       )}
@@ -343,6 +346,8 @@ export function FilmView({
       </button>
 
       <div ref={stage} className="relative z-10 lg:h-[200dvh]">
+      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 hidden h-px snap-start lg:block" />
+      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-[100dvh] hidden h-px snap-start lg:block" />
       <section className="relative z-10 h-[100dvh] min-h-[680px] overflow-hidden lg:sticky lg:top-0">
         <motion.div
           layoutId={layoutId}
@@ -350,26 +355,18 @@ export function FilmView({
           transition={{ layout: { duration: 0.8, ease: [0.32, 0.72, 0, 1] } }}
           className="absolute inset-0 overflow-hidden bg-surface"
         >
-          <motion.div
-            className="absolute inset-0"
-            initial={{ scale: 1 }}
-            animate={{ scale: reduce ? 1 : 1.06 }}
-            transition={{ duration: 16, ease: "linear" }}
-          >
-            <motion.div className="absolute inset-0" style={{ scale: zoom }}>
-              {heroSrc && <Image src={heroSrc} alt="" fill priority sizes="100vw" onLoad={onHeroReady} className="object-cover object-top" />}
-            </motion.div>
+          <motion.div className="absolute inset-0" style={{ scale: zoom }}>
+            {heroSrc && <Image src={heroSrc} alt="" fill priority sizes="100vw" onLoad={onHeroReady} className="object-cover object-top" />}
           </motion.div>
         </motion.div>
 
         <div className="absolute inset-0 bg-gradient-to-r from-ground/85 via-ground/25 to-transparent" />
         {/* While scenes play, the picture stays sharp in the middle and the sides blur and darken so text is readable on any film. */}
         <motion.div aria-hidden="true" style={{ opacity: staged ? scrimOpacity : 0 }} className="pointer-events-none absolute inset-0">
-          <div className="absolute inset-y-0 left-0 w-[56%] bg-ground/40 backdrop-blur-2xl [mask-image:linear-gradient(to_right,black_45%,transparent)]" />
-          <div className="absolute inset-y-0 right-0 w-[36%] bg-ground/40 backdrop-blur-2xl [mask-image:linear-gradient(to_left,black_35%,transparent)]" />
+          <div className="absolute inset-y-0 left-0 w-[56%] bg-ground/60 [mask-image:linear-gradient(to_right,black_45%,transparent)]" />
+          <div className="absolute inset-y-0 right-0 w-[36%] bg-ground/60 [mask-image:linear-gradient(to_left,black_35%,transparent)]" />
         </motion.div>
         {/* Progressive blur: the sharp image dissolves into its own blur at the bottom. */}
-        <div className="absolute inset-x-0 bottom-0 h-[55%] backdrop-blur-2xl [mask-image:linear-gradient(to_bottom,transparent,black_75%)]" />
         <div className="absolute inset-x-0 bottom-0 h-[45%] bg-gradient-to-t from-ground/90 via-ground/40 to-transparent" />
 
         <motion.div
@@ -385,6 +382,7 @@ export function FilmView({
                 alt={film.title}
                 width={560}
                 height={220}
+                priority
                 className="h-auto max-h-36 w-auto max-w-[480px] object-contain object-left"
               />
             ) : (
@@ -405,7 +403,7 @@ export function FilmView({
               onClick={() => library.toggleSaved(film, taste)}
               className="flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-[15px] font-medium text-black transition-transform active:scale-[0.98]"
             >
-              {saved ? <Check size={18} weight="bold" /> : <Plus size={18} weight="bold" />}
+              <PopIcon on={!!saved}>{saved ? <Check size={18} weight="bold" /> : <Plus size={18} weight="bold" />}</PopIcon>
               {saved ? "On your watchlist" : "Add to watchlist"}
             </button>
             <button
@@ -433,7 +431,7 @@ export function FilmView({
               <Check size={20} />
             </button>
             <button type="button" aria-label="Loved it" title="Loved it" aria-pressed={rating === "love"} onClick={() => library.setRating(film, "love", taste)} className={`${round} ${rating === "love" ? "!bg-white !text-black" : ""}`}>
-              <Heart size={20} weight={rating === "love" ? "fill" : "regular"} />
+              <PopIcon on={rating === "love"}><Heart size={20} weight={rating === "love" ? "fill" : "regular"} /></PopIcon>
             </button>
             <button type="button" aria-label="Not for me" title="Not for me" aria-pressed={rating === "pass"} onClick={() => library.setRating(film, "pass", taste)} className={`${round} ${rating === "pass" ? "!bg-white !text-black" : ""}`}>
               <X size={20} />
@@ -472,22 +470,19 @@ export function FilmView({
           )}
         </motion.div>
 
-        {staged && detail && (
-          <>
-            <div className="pointer-events-none absolute inset-0 mx-auto flex max-w-[1280px] items-center px-16">
-              <motion.div style={{ opacity: secondOpacity, y: secondY }} inert={scene === 0} className={`w-full ${scene > 0 ? "pointer-events-auto" : "pointer-events-none"}`}>
-                <MoreScene film={film} detail={detail} />
-              </motion.div>
-            </div>
-          </>
+        {detail && (
+          <div className="pointer-events-none absolute inset-0 mx-auto hidden max-w-[1280px] items-center px-16 lg:flex">
+            <motion.div style={{ opacity: secondOpacity, y: secondY }} inert={scene === 0} className={`w-full ${scene > 0 ? "pointer-events-auto" : "pointer-events-none"}`}>
+              <MoreScene film={film} detail={detail} onCast={() => setCastOpen(true)} />
+            </motion.div>
+          </div>
         )}
       </section>
       </div>
 
       {/* With the pinned hero, everything about the film is on its two screens, so the rest of the page is just recommendations. */}
-      <div className={`relative z-10 mx-auto max-w-[1280px] px-10 lg:px-16 ${staged ? "flex min-h-[100dvh] flex-col justify-center py-24" : "pb-32 pt-12"}`}>
-        {!staged && (
-        <div className="grid gap-20 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-24">
+      <div className="relative z-10 mx-auto max-w-[1280px] snap-start px-10 pb-32 pt-12 lg:flex lg:min-h-[100dvh] lg:flex-col lg:justify-center lg:px-16 lg:py-24">
+        <div className="grid gap-20 lg:hidden">
           <div className="flex flex-col gap-24">
             <Section title="Story">
               <p className="max-w-[62ch] text-xl font-light leading-[1.7] text-white/85">{film.overview}</p>
@@ -497,23 +492,16 @@ export function FilmView({
 
             <Section title="Cast">
               {detail ? (
-                <ul className="grid grid-cols-2 gap-x-10 gap-y-6 xl:grid-cols-3">
-                  {detail.cast.map((c) => (
-                    <li key={c.id + c.role}>
-                      <a href={`/person/${c.id}`} onClick={(e) => { e.preventDefault(); go(`/person/${c.id}`); }} className="group flex items-center gap-4">
-                        {c.photo && (
-                          <span className="relative size-12 shrink-0 overflow-hidden rounded-full bg-surface">
-                            <Image src={c.photo} alt="" fill sizes="48px" className="object-cover" />
-                          </span>
-                        )}
-                        <span className="min-w-0">
-                          <span className="block truncate text-base text-white/90 group-hover:underline group-hover:decoration-white/30 group-hover:underline-offset-4">{c.name}</span>
-                          <span className="block truncate text-sm font-light text-white/50">{c.role}</span>
-                        </span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  <ul className="grid grid-cols-2 gap-x-10 gap-y-6 xl:grid-cols-3">
+                    {detail.cast.slice(0, STARRING).map((c) => (
+                      <li key={c.id + c.role}>
+                        <PersonRow p={c} go={go} />
+                      </li>
+                    ))}
+                  </ul>
+                  <FullCastButton detail={detail} onOpen={() => setCastOpen(true)} />
+                </>
               ) : (
                 <div className="grid grid-cols-2 gap-x-10 gap-y-6 xl:grid-cols-3">
                   {Array.from({ length: 6 }, (_, i) => (
@@ -576,24 +564,20 @@ export function FilmView({
             )}
           </aside>
         </div>
-        )}
 
         {detail && detail.similar.length > 0 && (
-          <section className={staged ? "" : "mt-28"}>
+          <section className="mt-28 lg:mt-0">
             <h2 className="mb-8 text-3xl font-light tracking-tight">More like this</h2>
-            {staged ? (
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-x-5 gap-y-10">
-                {detail.similar.slice(0, 10).map((f) => (
-                  <PosterCard key={f.id} film={f} />
-                ))}
-              </div>
-            ) : (
-              <div className="no-scrollbar -mx-2 flex gap-5 overflow-x-auto px-2 pb-4 pt-2">
-                {detail.similar.map((f) => (
-                  <PosterCard key={f.id} film={f} />
-                ))}
-              </div>
-            )}
+            <div className="hidden grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-x-5 gap-y-10 lg:grid">
+              {detail.similar.slice(0, 10).map((f) => (
+                <PosterCard key={f.id} film={f} />
+              ))}
+            </div>
+            <div className="no-scrollbar -mx-2 flex gap-5 overflow-x-auto px-2 pb-4 pt-2 lg:hidden">
+              {detail.similar.map((f) => (
+                <PosterCard key={f.id} film={f} />
+              ))}
+            </div>
           </section>
         )}
 
@@ -601,6 +585,7 @@ export function FilmView({
           {isSample ? "Sample data from public-domain films." : "Movie data from TMDB. This product is not endorsed or certified by TMDB."}
         </p>
       </div>
+      {detail && <CastSheet open={castOpen} detail={detail} go={go} onClose={() => setCastOpen(false)} />}
     </div>
   );
 }

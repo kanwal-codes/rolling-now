@@ -3,6 +3,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getPerson } from "@/lib/person";
 import { PosterCard } from "@/components/poster-card";
+import { BackButton } from "@/components/back-button";
 
 async function Body({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -12,7 +13,8 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
   const bio = p.bio.length > 900 ? `${p.bio.slice(0, p.bio.lastIndexOf(" ", 900))}…` : p.bio;
 
   return (
-    <main className="mx-auto min-h-[100dvh] max-w-[1280px] px-10 pb-32 pt-40 lg:px-16">
+    <main className="mx-auto min-h-[100dvh] max-w-[1280px] px-10 pb-32 pt-32 lg:px-16">
+      <BackButton />
       <div className="grid gap-14 md:grid-cols-[240px_minmax(0,1fr)] md:gap-20">
         <div className="relative aspect-[3/4] w-[240px] overflow-hidden rounded-[18px] bg-surface ring-1 ring-white/10">
           {p.photo ? (

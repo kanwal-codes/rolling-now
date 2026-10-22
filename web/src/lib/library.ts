@@ -2,6 +2,7 @@
 
 import type { Film, MoodKey } from "./types";
 import { createStore } from "./store";
+import { toast } from "./toast";
 
 export const VERDICTS = ["Not for me", "Fine", "Worth it", "Unforgettable"] as const;
 export type Verdict = 0 | 1 | 2 | 3;
@@ -22,7 +23,7 @@ export type Meta = { moods?: MoodKey[]; directors?: string[] };
 
 const store = createStore<Record<string, Entry>>("rolling-now.library", {});
 
-function update(film: Film, meta: Meta, patch: Partial<Entry>) {
+function update(film: Film, meta: Meta, patch: Partial<Entry>, say?: (next: Entry | undefined) => string) {
   const state = store.get();
   const cur = state[film.id];
   const merged: Entry = {
@@ -34,23 +35,41 @@ function update(film: Film, meta: Meta, patch: Partial<Entry>) {
     ...patch,
   };
   const next = { ...state };
-  if (!merged.saved && !merged.watched && !merged.rating && !merged.remind) delete next[film.id];
+  const gone = !merged.saved && !merged.watched && !merged.rating && !merged.remind;
+  if (gone) delete next[film.id];
   else next[film.id] = merged;
   store.set(next);
+  if (!say) return;
+  toast({
+    key: film.id,
+    text: say(gone ? undefined : merged),
+    sub: film.title,
+    thumb: film.thumb ?? film.poster,
+    undo: () => {
+      const back = { ...store.get() };
+      if (cur) back[film.id] = cur;
+      else delete back[film.id];
+      store.set(back);
+    },
+  });
 }
 
 const cur = (film: Film) => store.get()[film.id];
 
 export const library = {
-  toggleSaved: (film: Film, meta: Meta = {}) => update(film, meta, { saved: !cur(film)?.saved }),
-  toggleRemind: (film: Film) => update(film, {}, { remind: !cur(film)?.remind }),
+  toggleSaved: (film: Film, meta: Meta = {}) =>
+    update(film, meta, { saved: !cur(film)?.saved }, (e) => (e?.saved ? "Added to your watchlist" : "Removed from your watchlist")),
+  toggleRemind: (film: Film) =>
+    update(film, {}, { remind: !cur(film)?.remind }, (e) => (e?.remind ? "We will remind you" : "Reminder removed")),
   toggleWatched: (film: Film, meta: Meta = {}) =>
-    update(film, meta, cur(film)?.watched ? { watched: false, verdict: undefined } : { watched: true }),
+    update(film, meta, cur(film)?.watched ? { watched: false, verdict: undefined } : { watched: true }, (e) => (e?.watched ? "Marked as watched" : "Removed from watched")),
   // A verdict implies watched, and the two extremes also count as Loved / Not for me.
   setVerdict: (film: Film, verdict: Verdict, meta: Meta = {}) =>
-    update(film, meta, { watched: true, verdict, rating: verdict === 3 ? "love" : verdict === 0 ? "pass" : undefined }),
+    update(film, meta, { watched: true, verdict, rating: verdict === 3 ? "love" : verdict === 0 ? "pass" : undefined }, () => `Rated: ${VERDICTS[verdict]}`),
   setRating: (film: Film, rating: "love" | "pass", meta: Meta = {}) =>
-    update(film, meta, { rating: cur(film)?.rating === rating ? undefined : rating }),
+    update(film, meta, { rating: cur(film)?.rating === rating ? undefined : rating }, (e) =>
+      e?.rating === "love" ? "Loved. Your picks will lean this way" : e?.rating === "pass" ? "Noted. Fewer films like this" : "Rating removed",
+    ),
   reset: () => store.set({}),
   replaceAll: (next: Record<string, Entry>) => store.set(next),
   snapshot: () => store.get(),
