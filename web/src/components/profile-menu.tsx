@@ -4,7 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ChartBar, GearSix, Television, User, UserCircle } from "@phosphor-icons/react";
+import Image from "next/image";
+import { ChartBar, GearSix, SignIn, SignOut, Television, User, UserCircle } from "@phosphor-icons/react";
+import { useAccount } from "@/lib/account";
 import { REGIONS } from "@/lib/types";
 import { useSettings } from "@/lib/settings";
 
@@ -15,11 +17,11 @@ const items = [
   { href: "/settings", label: "Settings", Icon: GearSix },
 ];
 
-export function Avatar({ name, size = 48 }: { name?: string; size?: number }) {
+export function Avatar({ name, src, size = 48 }: { name?: string; src?: string; size?: number }) {
   const initial = name?.trim()[0]?.toUpperCase();
   return (
-    <span className="grid place-items-center rounded-full bg-white/15 text-white" style={{ width: size, height: size, fontSize: size * 0.42 }}>
-      {initial ?? <User size={size * 0.5} />}
+    <span className="relative grid place-items-center overflow-hidden rounded-full bg-white/15 text-white" style={{ width: size, height: size, fontSize: size * 0.42 }}>
+      {src ? <Image src={src} alt="" fill sizes={`${size}px`} unoptimized className="object-cover" /> : (initial ?? <User size={size * 0.5} />)}
     </span>
   );
 }
@@ -27,7 +29,10 @@ export function Avatar({ name, size = 48 }: { name?: string; size?: number }) {
 export function ProfileMenu() {
   const path = usePathname();
   const reduce = useReducedMotion();
-  const { name, region, services } = useSettings();
+  const account = useAccount();
+  const local = useSettings();
+  const { region, services } = local;
+  const name = account.signedIn ? (account.name ?? local.name) : local.name;
   const [openAt, setOpenAt] = useState<string | null>(null); // the page it was opened on, so navigating closes it
   const open = openAt === path;
   const setOpen = (v: boolean) => setOpenAt(v ? path : null);
@@ -65,7 +70,7 @@ export function ProfileMenu() {
         onClick={() => setOpen(!open)}
         className={`grid size-12 place-items-center rounded-full bg-black/40 ring-1 backdrop-blur-xl transition-colors hover:bg-black/60 ${open || here ? "ring-white/60" : "ring-white/10"}`}
       >
-        <Avatar name={name} size={36} />
+        <Avatar name={name} src={account.imageUrl} size={36} />
       </button>
 
       <AnimatePresence>
@@ -78,8 +83,17 @@ export function ProfileMenu() {
             style={{ transformOrigin: "top right" }}
             className="absolute right-0 top-full mt-3 w-[300px] rounded-3xl bg-black/75 p-2 ring-1 ring-white/15 backdrop-blur-2xl"
           >
+            {account.enabled && account.loaded && !account.signedIn && (
+              <Link href="/sign-in" className="mb-1 flex items-center gap-4 rounded-2xl bg-white p-3 text-black transition-transform active:scale-[0.99]">
+                <SignIn size={22} weight="bold" />
+                <span className="min-w-0">
+                  <span className="block text-base font-medium">Sign in</span>
+                  <span className="block text-sm font-light text-black/60">Keep your library on every device</span>
+                </span>
+              </Link>
+            )}
             <Link href="/profile" className="mb-1 flex items-center gap-4 rounded-2xl p-3 transition-colors hover:bg-white/10">
-              <Avatar name={name} size={48} />
+              <Avatar name={name} src={account.imageUrl} size={48} />
               <span className="min-w-0">
                 <span className="block truncate text-base text-white">{name?.trim() || "Your profile"}</span>
                 <span className="block truncate text-sm font-light text-white/55">
@@ -103,6 +117,15 @@ export function ProfileMenu() {
                 </li>
               ))}
             </ul>
+            {account.signedIn && (
+              <>
+                <div className="mx-3 my-1 h-px bg-white/10" />
+                <button type="button" onClick={account.signOut} className="flex w-full items-center gap-4 rounded-2xl px-3 py-3 text-left text-[15px] text-white/85 transition-colors hover:bg-white/10 hover:text-white">
+                  <SignOut size={20} className="text-white/60" />
+                  Sign out
+                </button>
+              </>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
