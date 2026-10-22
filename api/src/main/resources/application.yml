@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: api
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5433/rollingnow}
+    username: ${DATABASE_USER:rollingnow}
+    password: ${DATABASE_PASSWORD:rollingnow}
+  flyway:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-components: always # component status only (UP/DOWN); details stay hidden
+      probes:
+        enabled: true

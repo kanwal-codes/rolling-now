@@ -11,7 +11,7 @@ Status: draft 2 · 2026-10-22 · web prototype built on sample data; backend (M0
 | v1 scope | Everything through the personalized homepage feed (chat → feedback/learning → feed). Where-to-watch (stream / free / rent / buy by country) is in, using TMDB watch-provider data powered by JustWatch, with attribution. |
 | Catalogue | ~20k movies, original language `hi` + `en`, popularity/vote-count filtered. |
 | AI | Claude API (intent, tagging, explanations) + OpenAI `text-embedding-3-small` (1536-dim) → pgvector. |
-| Stack | Next.js (App Router, TS, Tailwind) · Spring Boot (Java 21) modular monolith · Postgres + pgvector + pg_trgm · Flyway. |
+| Stack | Next.js (App Router, TS, Tailwind) · Spring Boot 4.1 (Java 25 LTS) modular monolith · Postgres + pgvector + pg_trgm · Flyway. |
 | Auth | Clerk (JWT) → Spring Security resource server. Chat/search/detail work signed-out. |
 | Hosting | Vercel (web) · Fly.io or Railway (api, Docker) · Neon (Postgres with pgvector). |
 | Not in v1 | Redis, microservices, group sessions, Wikidata, native mobile app, reviews and other social features. Desktop web is built first; responsive and mobile layouts come after M4. |
@@ -393,7 +393,7 @@ Supersedes the earlier "colour grade" system. The reference is the Google TV hom
 
 | Milestone | Status |
 |---|---|
-| M0 repo, docker-compose, Flyway, CI | Not started. Single git repo at the root; `web/` only. |
+| M0 repo, docker-compose, Flyway, CI | Done 2026-10-22. `api/` boots against docker-compose Postgres (pgvector, pg_trgm), Flyway V1 applies, `/actuator/health` is UP, 4 Testcontainers tests pass, CI workflow in `.github/workflows/ci.yml`. |
 | M1 ingest, search API, `/search`, film page | Web pages built; they call TMDB directly from Next (needs `TMDB_READ_TOKEN`, run `npm run check:tmdb`) or fall back to 13 public-domain sample films. No `api/` yet. |
 | M2 enrichment and embeddings | Not started. Mood tags are a lookup from TMDB genres. |
 | M3 chat | UI built. Intent parsing is keyword rules in `web/src/lib/ask.ts`, to be replaced by Claude. |
@@ -401,4 +401,4 @@ Supersedes the earlier "colour grade" system. The reference is the Google TV hom
 | M5 onboarding and feed | Onboarding built. Feed is not personalised. |
 | M6 eval, limits, deploy | Not started. |
 
-Next: `docs/BACKEND-PLAN.md`.
+Next: M1, see `docs/BACKEND-PLAN.md`.

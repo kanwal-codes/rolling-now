@@ -1,0 +1,21 @@
+# Local Postgres with pgvector and pg_trgm for the api. Dev credentials only.
+# Published on 5433 so it does not clash with a Postgres already running on 5432.
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: rollingnow
+      POSTGRES_USER: rollingnow
+      POSTGRES_PASSWORD: rollingnow
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rollingnow -d rollingnow"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:

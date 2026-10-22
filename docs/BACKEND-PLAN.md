@@ -7,12 +7,12 @@ Goal: replace the web app's direct TMDB calls and made-up sample data with our o
 | Decision | Recommendation |
 |---|---|
 | Build tool | Maven with the wrapper (`./mvnw`); one fewer thing to learn than Gradle's DSL. |
-| Java / Spring | Java 21, Spring Boot 3.x (latest stable at start), Spring Data JDBC or `JdbcClient` over JPA: the queries are mostly SQL and pgvector, and JPA adds little. |
+| Java / Spring | Java 25 LTS (installed here; the spec said 21), Spring Boot 4.1, Spring Data JDBC or `JdbcClient` over JPA: the queries are mostly SQL and pgvector, and JPA adds little. |
 | Local Postgres | `pgvector/pgvector:pg16` via docker-compose. |
 | Catalogue size for dev | Ingest ~2,000 films first (a few minutes), the full ~20k only once the pipeline is proven. |
 | Web ↔ API | Next.js server code calls the API (server-to-server, no CORS), keeping the sample-data fallback when `API_URL` is unset. |
 
-## M0: foundation (about 2 days)
+## M0: foundation (done 2026-10-22)
 
 1. `git init` at the repo root (done in the cleanup), then add `api/` from Spring Initializr: Web, Validation, Actuator, JDBC, Flyway, PostgreSQL driver. Package root `com.rollingnow` (one package per module in SPEC section 1).
 2. `docker-compose.yml` with Postgres + pgvector; `application.yml` reading `DATABASE_URL`, `TMDB_READ_TOKEN`.
