@@ -32,10 +32,15 @@ public final class Views {
 			List<Provider> buy) {
 	}
 
+	/** The enrichment layer for a film (movie_tag). Fields are null when the model could not tell. */
+	public record Vibe(String summary, List<String> moods, Integer energy, Integer emotionalIntensity, String pacing, Integer romanceLevel,
+			Integer suspense, List<String> humor, List<String> contexts, double confidence) {
+	}
+
 	public record FilmDetail(String id, String title, int year, Integer runtime, String overview, String tagline, String poster,
 			String backdrop, String thumb, String logo, List<String> genres, List<Credit> directors, List<Person> cast, Double score,
 			Integer votes, String certification, String releaseDate, String language, List<String> countries, List<String> moods,
-			List<Film> similar, Map<String, Availability> availability) {
+			List<Film> similar, Map<String, Availability> availability, Vibe vibe) {
 	}
 
 	public record NewFilms(String source, List<Film> nowPlaying, List<Film> upcoming, List<Film> landed) {

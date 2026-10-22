@@ -1,6 +1,17 @@
 import { MOODS, type Film, type MoodKey } from "./types";
 import { sampleFilms } from "./sample";
-import type { AskResponse, AskResult, Criteria } from "./ask-types";
+// The offline engine: keyword rules over sample data or TMDB genres. Used only when the api (and Claude) is not available.
+export type Criteria = {
+  moods: MoodKey[];
+  exclude: MoodKey[];
+  maxRuntime?: number;
+  yearMin?: number;
+  yearMax?: number;
+  language?: "silent" | "english" | "hindi";
+};
+type AskResult = { film: Film; reason: string; moods: MoodKey[] };
+type AskResponse = { criteria: Criteria; reply: string; results: AskResult[] };
+export const emptyLegacy: Criteria = { moods: [], exclude: [] };
 
 const WORDS: Record<MoodKey, RegExp> = {
   cozy: /\b(cozy|cosy|relax\w*|comfort\w*|warm|gentle|calm|easy|wholesome|feel[- ]good|heartwarming)\b/,

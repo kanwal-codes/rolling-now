@@ -32,6 +32,8 @@ public class Catalog {
 
 	private static final Logger log = LoggerFactory.getLogger(Catalog.class);
 	private static final String COLS = "m.id, m.title, m.release_date, m.runtime, m.overview, m.tagline, m.poster_path, m.backdrop_path, m.logo_path";
+	/** A film is in a mood by its tags when it has them, by its genres otherwise. Needs "left join movie_tag t". */
+	private static final String MOOD_MATCH = "((t.movie_id is not null and t.moods && cast(:tm as text[])) or (t.movie_id is null and m.genres && cast(:g as text[])))";
 	private static final int PAGE_SIZE = 60;
 	private static final List<String> STREAMING = List.of("flatrate", "free", "ads");
 
@@ -66,22 +68,34 @@ public class Catalog {
 		var trending = db.sql("select " + COLS + " from movie m where m.poster_path is not null order by m.popularity desc nulls last limit 24")
 				.query(FILM).list();
 		var moods = new LinkedHashMap<String, List<Film>>();
-		Moods.GENRES.forEach((mood, genres) -> moods.put(mood, db.sql("select " + COLS + " from movie m where m.poster_path is not null and m.genres && cast(:g as text[]) and m.vote_count >= 400 and m.vote_average >= 6.5 order by m.popularity desc nulls last limit 20")
-				.param("g", genres.toArray(String[]::new)).query(FILM).list()));
+		Moods.GENRES.forEach((mood, genres) -> moods.put(mood, db.sql("select " + COLS + " from movie m left join movie_tag t on t.movie_id = m.id where m.poster_path is not null and " + MOOD_MATCH + " and m.vote_count >= 400 and m.vote_average >= 6.5 order by m.popularity desc nulls last limit 20")
+				.param("g", genres.toArray(String[]::new)).param("tm", Moods.TAGS.get(mood).toArray(String[]::new)).query(FILM).list()));
 		return new Home("tmdb", picks, trending, moods);
+	}
+
+	/** Cards for the given ids, in the order given. Ids that no longer exist are skipped. */
+	public List<Film> films(List<Integer> ids) {
+		if (ids.isEmpty()) {
+			return List.of();
+		}
+		var byId = new HashMap<String, Film>();
+		db.sql("select " + COLS + " from movie m where m.id in (:ids)").param("ids", ids).query(FILM).list().forEach(f -> byId.put(f.id(), f));
+		return ids.stream().map(i -> byId.get(Integer.toString(i))).filter(java.util.Objects::nonNull).toList();
 	}
 
 	public Optional<FilmDetail> detail(int id) {
 		return db.sql("select m.*, " + COLS.replace("m.id, ", "") + " from movie m where m.id = :id").param("id", id).query((rs, i) -> {
 			var f = film(rs, null, null);
 			var genres = list(rs, "genres");
+			var vibe = vibe(id);
 			var released = rs.getDate("release_date");
 			int votes = rs.getInt("vote_count");
 			double avg = rs.getDouble("vote_average");
 			return new FilmDetail(f.id(), f.title(), f.year(), f.runtime(), f.overview(), f.tagline(), f.poster(), f.backdrop(), f.thumb(), f.logo(),
 					genres, directors(id), cast(id), votes > 0 ? Math.round(avg * 10) / 10.0 : null, votes > 0 ? votes : null,
 					certification(rs.getString("certifications")), released == null ? null : released.toString(),
-					languageName(rs.getString("original_language")), list(rs, "countries"), Moods.of(genres), similar(id, genres, list(rs, "keywords"), rs.getString("original_language")), availability(id));
+					languageName(rs.getString("original_language")), list(rs, "countries"), vibe != null ? Moods.fromTags(vibe.moods()) : Moods.of(genres),
+					similar(id, genres, list(rs, "keywords"), rs.getString("original_language")), availability(id), vibe);
 		}).optional();
 	}
 
@@ -96,8 +110,20 @@ public class Catalog {
 						Img.url(rs.getString("profile_path"), "w185"))).list();
 	}
 
-	/** Same language first, then shared genres, then shared keywords. M2 replaces this with embedding neighbours. */
+	private Views.Vibe vibe(int id) {
+		return db.sql("select summary, moods, energy, emotional_intensity, pacing, romance_level, suspense, humor, contexts, confidence from movie_tag where movie_id = :id")
+				.param("id", id).query((rs, i) -> new Views.Vibe(rs.getString("summary"), list(rs, "moods"), (Integer) rs.getObject("energy"), (Integer) rs.getObject("emotional_intensity"),
+						rs.getString("pacing"), (Integer) rs.getObject("romance_level"), (Integer) rs.getObject("suspense"), list(rs, "humor"), list(rs, "contexts"), rs.getDouble("confidence")))
+				.optional().orElse(null);
+	}
+
+	/** Nearest films by embedding when the film has one; otherwise same language, then shared genres, then shared keywords. */
 	private List<Film> similar(int id, List<String> genres, List<String> keywords, String language) {
+		var byVector = db.sql("select " + COLS + " from movie_embedding e join movie m on m.id = e.movie_id where e.movie_id <> :id and m.poster_path is not null and m.vote_count >= 50 order by e.embedding <=> (select embedding from movie_embedding where movie_id = :id) limit 10")
+				.param("id", id).query(FILM).list();
+		if (!byVector.isEmpty()) {
+			return byVector;
+		}
 		if (genres.isEmpty()) {
 			return List.of();
 		}
@@ -120,7 +146,7 @@ public class Catalog {
 	}
 
 	public List<Film> search(SearchQuery s) {
-		var sql = new StringBuilder("select " + COLS + " from movie m where m.poster_path is not null");
+		var sql = new StringBuilder("select " + COLS + " from movie m left join movie_tag t on t.movie_id = m.id where m.poster_path is not null");
 		var params = new HashMap<String, Object>();
 		boolean text = s.q() != null && !s.q().isBlank();
 		if (text) {
@@ -129,8 +155,9 @@ public class Catalog {
 			params.put("like", "%" + s.q().trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
 		}
 		if (s.mood() != null && Moods.GENRES.containsKey(s.mood())) {
-			sql.append(" and m.genres && cast(:g as text[])");
+			sql.append(" and ").append(MOOD_MATCH);
 			params.put("g", Moods.GENRES.get(s.mood()).toArray(String[]::new));
+			params.put("tm", Moods.TAGS.get(s.mood()).toArray(String[]::new));
 		}
 		if (s.runtimeMax() != null) {
 			sql.append(" and m.runtime <= :rt");
@@ -162,6 +189,16 @@ public class Catalog {
 		}
 		sql.append(" limit ").append(PAGE_SIZE).append(" offset ").append(Math.max(0, s.page()) * PAGE_SIZE);
 		return db.sql(sql.toString()).params(params).query(FILM).list();
+	}
+
+	/** Films whose feel is closest to a free-text description, e.g. "a warm hug after a terrible day". */
+	public List<Film> vibe(float[] query, int limit) {
+		var sb = new StringBuilder("[");
+		for (int i = 0; i < query.length; i++) {
+			sb.append(i == 0 ? "" : ",").append(query[i]);
+		}
+		return db.sql("select " + COLS + " from movie_embedding e join movie m on m.id = e.movie_id where m.poster_path is not null and m.vote_count >= 100 order by e.embedding <=> cast(:v as vector) limit :limit")
+				.param("v", sb.append("]").toString()).param("limit", limit).query(FILM).list();
 	}
 
 	public NewFilms news(String region, List<Integer> providers) {

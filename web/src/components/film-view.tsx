@@ -97,6 +97,46 @@ function releaseLabel(date: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T12:00:00`).toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric" }) : date;
 }
 
+const LEVELS = {
+  energy: ["", "Calm", "Moderate", "High energy"],
+  intensity: ["", "Light", "Mild", "Weighty", "Heavy", "Devastating"],
+  romance: ["No romance", "Subtle romance", "Romantic subplot", "Romance at the centre"],
+  suspense: ["No suspense", "Some suspense", "Suspenseful", "Edge of your seat"],
+} as const;
+
+const label = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+function Feel({ detail }: { detail: FilmDetail }) {
+  const v = detail.vibe;
+  if (!v && detail.moods.length === 0) return null;
+  const facts = v
+    ? [
+        v.energy ? LEVELS.energy[v.energy] : null,
+        v.emotionalIntensity ? LEVELS.intensity[v.emotionalIntensity] : null,
+        v.pacing ? `${label(v.pacing)} pace` : null,
+        v.romanceLevel ? LEVELS.romance[v.romanceLevel] : null,
+        v.suspense ? LEVELS.suspense[v.suspense] : null,
+      ].filter(Boolean)
+    : [];
+  const unsure = !!v && v.confidence < 0.45;
+  return (
+    <Section title="How it feels">
+      {v?.summary && <p className="mb-7 max-w-[56ch] text-xl font-light leading-relaxed text-white/85">{v.summary}</p>}
+      <div className="flex flex-wrap gap-2">
+        {(v && v.moods.length > 0 ? v.moods.map(label) : detail.moods.map((m) => MOODS.find((x) => x.key === m)?.label)).map((m) => (
+          <span key={m} className="rounded-full px-5 py-2.5 text-[15px] text-white/90 ring-1 ring-white/20">
+            {m}
+          </span>
+        ))}
+      </div>
+      {facts.length > 0 && <p className="mt-6 text-[15px] font-light text-white/60">{facts.join(" · ")}</p>}
+      <p className="mt-4 text-sm font-light text-white/45">
+        {v ? (unsure ? "There is little to go on for this film, so these tags are a rough guess." : "Tags are written by AI from the film's description and can be wrong.") : "Mood tags are a best guess for now."}
+      </p>
+    </Section>
+  );
+}
+
 function Skeleton({ className }: { className: string }) {
   return <div className={`animate-pulse rounded-md bg-white/[0.06] ${className}`} />;
 }
@@ -327,18 +367,7 @@ export function FilmView({
               )}
             </Section>
 
-            {detail && detail.moods.length > 0 && (
-              <Section title="How it feels">
-                <div className="flex flex-wrap gap-2">
-                  {detail.moods.map((m) => (
-                    <span key={m} className="rounded-full px-5 py-2.5 text-[15px] text-white/90 ring-1 ring-white/20">
-                      {MOODS.find((x) => x.key === m)?.label}
-                    </span>
-                  ))}
-                </div>
-                <p className="mt-4 text-sm font-light text-white/45">Mood tags are a best guess for now.</p>
-              </Section>
-            )}
+            {detail && <Feel detail={detail} />}
           </div>
 
           <aside className="lg:sticky lg:top-12 lg:self-start">

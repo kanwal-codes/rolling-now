@@ -2,6 +2,7 @@ package com.rollingnow.web;
 
 import com.rollingnow.catalog.Catalog;
 import com.rollingnow.catalog.SearchQuery;
+import com.rollingnow.enrich.EmbeddingClient;
 import com.rollingnow.catalog.Views;
 import java.util.Arrays;
 import java.util.List;
@@ -18,9 +19,11 @@ import org.springframework.web.server.ResponseStatusException;
 class CatalogController {
 
 	private final Catalog catalog;
+	private final EmbeddingClient embeddings;
 
-	CatalogController(Catalog catalog) {
+	CatalogController(Catalog catalog, EmbeddingClient embeddings) {
 		this.catalog = catalog;
+		this.embeddings = embeddings;
 	}
 
 	@GetMapping("/home")
@@ -34,6 +37,18 @@ class CatalogController {
 			@RequestParam(required = false) String sort, @RequestParam(required = false) String region,
 			@RequestParam(required = false) String providers, @RequestParam(defaultValue = "0") int page) {
 		return catalog.search(new SearchQuery(q, mood, runtimeMax, decade, sort, region, ids(providers), page));
+	}
+
+	/** Describe a feeling, get films that feel like it. ponytail: no rate limit yet (SPEC 8.3 adds one with the chat in M3); each call costs one embedding. */
+	@GetMapping("/movies/vibe")
+	List<Views.Film> vibe(@RequestParam String q, @RequestParam(defaultValue = "24") int limit) {
+		if (q.isBlank() || q.length() > 300) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "q must be 1 to 300 characters");
+		}
+		if (!embeddings.enabled()) {
+			throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Vibe search is not configured");
+		}
+		return catalog.vibe(embeddings.embed(List.of(q.trim())).get(0), Math.max(1, Math.min(limit, 60)));
 	}
 
 	@GetMapping("/movies/{id}")

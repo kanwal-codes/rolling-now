@@ -5,9 +5,8 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowUp, BookmarkSimple, Check, Clock, Heart, X } from "@phosphor-icons/react";
 import { askCriteria, askMessage } from "@/app/actions";
-import { emptyCriteria, type AskResponse, type AskResult, type Criteria } from "@/lib/ask-types";
+import { emptyCriteria, uiMoods, type AskError, type AskResponse, type AskResult, type Criteria } from "@/lib/ask-types";
 import { library, useLibrary } from "@/lib/library";
-import { MOODS } from "@/lib/types";
 import { useFilmOpener } from "./film-provider";
 
 const ease = [0.16, 1, 0.3, 1] as const;
@@ -55,18 +54,18 @@ function Row({ r, onHide, index }: { r: AskResult; onHide: () => void; index: nu
           <h3 className="text-3xl font-light tracking-tight hover:underline hover:decoration-white/30 hover:underline-offset-4">{r.film.title}</h3>
         </button>
         <p className="mt-1 text-sm font-light tabular-nums text-white/55">{meta}</p>
-        <p className="mt-4 max-w-[52ch] text-base font-light leading-relaxed text-white/85">{r.reason}</p>
+        <p className="mt-4 max-w-[52ch] text-base font-light leading-relaxed text-white/85">{r.explanation}</p>
         <div className="mt-6 flex items-center gap-2">
-          <button type="button" aria-label="Loved it" title="Loved it" aria-pressed={entry?.rating === "love"} onClick={() => library.setRating(r.film, "love", { moods: r.moods })} className={`${icon} ${entry?.rating === "love" ? on : ""}`}>
+          <button type="button" aria-label="Loved it" title="Loved it" aria-pressed={entry?.rating === "love"} onClick={() => library.setRating(r.film, "love", { moods: uiMoods(r.moods) })} className={`${icon} ${entry?.rating === "love" ? on : ""}`}>
             <Heart size={20} weight={entry?.rating === "love" ? "fill" : "regular"} />
           </button>
-          <button type="button" aria-label="Not for me" title="Not for me" aria-pressed={entry?.rating === "pass"} onClick={() => { library.setRating(r.film, "pass", { moods: r.moods }); onHide(); }} className={`${icon} ${entry?.rating === "pass" ? on : ""}`}>
+          <button type="button" aria-label="Not for me" title="Not for me" aria-pressed={entry?.rating === "pass"} onClick={() => { library.setRating(r.film, "pass", { moods: uiMoods(r.moods) }); onHide(); }} className={`${icon} ${entry?.rating === "pass" ? on : ""}`}>
             <X size={20} />
           </button>
           <button type="button" aria-label="Not right now" title="Not right now: hide for this session only" onClick={onHide} className={icon}>
             <Clock size={20} />
           </button>
-          <button type="button" aria-label="Watchlist" title="Watchlist" aria-pressed={!!entry?.saved} onClick={() => library.toggleSaved(r.film, { moods: r.moods })} className={`${icon} ml-2 ${entry?.saved ? on : ""}`}>
+          <button type="button" aria-label="Watchlist" title="Watchlist" aria-pressed={!!entry?.saved} onClick={() => library.toggleSaved(r.film, { moods: uiMoods(r.moods) })} className={`${icon} ml-2 ${entry?.saved ? on : ""}`}>
             {entry?.saved ? <Check size={20} weight="bold" /> : <BookmarkSimple size={20} />}
           </button>
         </div>
@@ -86,11 +85,15 @@ export function AskView() {
   const scroller = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
 
-  const apply = (res: AskResponse) => {
+  const apply = (res: AskResponse | AskError) => {
+    if ("error" in res) {
+      setTurns((t) => [...t, { from: "app", text: res.error }]);
+      return;
+    }
     setCriteria(res.criteria);
     setResults(res.results);
     setHidden([]);
-    setTurns((t) => [...t, { from: "app", text: res.reply }]);
+    setTurns((t) => [...t, { from: "app", text: res.reply }, ...res.notes.map((n) => ({ from: "app" as const, text: n }))]);
   };
 
   useEffect(() => {
@@ -102,18 +105,26 @@ export function AskView() {
     if (!m || pending) return;
     setTurns((t) => [...t, { from: "me", text: m }]);
     setText("");
-    start(async () => apply(await askMessage(m, criteria)));
+    start(async () => apply(await askMessage(m, started ? criteria : null, hidden)));
   };
 
-  const rerun = (next: Criteria) => start(async () => apply(await askCriteria(next)));
+  const rerun = (next: Criteria) => start(async () => apply(await askCriteria(next, hidden)));
 
+  const hours = (m: number) => (m >= 120 && m % 60 === 0 ? `${m / 60} hours` : `${m} min`);
+  const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
   const chips: { label: string; remove: () => void }[] = [
-    ...criteria.moods.map((k) => ({ label: MOODS.find((m) => m.key === k)!.label, remove: () => rerun({ ...criteria, moods: criteria.moods.filter((x) => x !== k) }) })),
-    ...criteria.exclude.map((k) => ({ label: `Not ${MOODS.find((m) => m.key === k)!.label.toLowerCase()}`, remove: () => rerun({ ...criteria, exclude: criteria.exclude.filter((x) => x !== k) }) })),
-    ...(criteria.maxRuntime ? [{ label: `Under ${criteria.maxRuntime >= 120 && criteria.maxRuntime % 60 === 0 ? `${criteria.maxRuntime / 60} hours` : `${criteria.maxRuntime} min`}`, remove: () => rerun({ ...criteria, maxRuntime: undefined }) }] : []),
-    ...(criteria.language ? [{ label: criteria.language[0].toUpperCase() + criteria.language.slice(1), remove: () => rerun({ ...criteria, language: undefined }) }] : []),
-    ...(criteria.yearMin ? [{ label: "Newer", remove: () => rerun({ ...criteria, yearMin: undefined }) }] : []),
-    ...(criteria.yearMax ? [{ label: "Older", remove: () => rerun({ ...criteria, yearMax: undefined }) }] : []),
+    ...criteria.languages.map((l) => ({ label: l === "hi" ? "Hindi" : "English", remove: () => rerun({ ...criteria, languages: criteria.languages.filter((x) => x !== l) }) })),
+    ...criteria.genresInclude.map((g) => ({ label: g, remove: () => rerun({ ...criteria, genresInclude: criteria.genresInclude.filter((x) => x !== g) }) })),
+    ...criteria.genresExclude.map((g) => ({ label: `Not ${g.toLowerCase()}`, remove: () => rerun({ ...criteria, genresExclude: criteria.genresExclude.filter((x) => x !== g) }) })),
+    ...criteria.moods.map((m) => ({ label: cap(m), remove: () => rerun({ ...criteria, moods: criteria.moods.filter((x) => x !== m) }) })),
+    ...criteria.people.map((p) => ({ label: p, remove: () => rerun({ ...criteria, people: criteria.people.filter((x) => x !== p) }) })),
+    ...(criteria.similarToTitle ? [{ label: `Like ${criteria.similarToTitle}`, remove: () => rerun({ ...criteria, similarToTitle: null, intentType: "search" }) }] : []),
+    ...(criteria.runtimeMax ? [{ label: `Under ${hours(criteria.runtimeMax)}`, remove: () => rerun({ ...criteria, runtimeMax: null }) }] : []),
+    ...(criteria.runtimeMin ? [{ label: `Over ${hours(criteria.runtimeMin)}`, remove: () => rerun({ ...criteria, runtimeMin: null }) }] : []),
+    ...(criteria.yearMin ? [{ label: `Since ${criteria.yearMin}`, remove: () => rerun({ ...criteria, yearMin: null }) }] : []),
+    ...(criteria.yearMax ? [{ label: `Up to ${criteria.yearMax}`, remove: () => rerun({ ...criteria, yearMax: null }) }] : []),
+    ...(criteria.certificationMax ? [{ label: `Rated ${criteria.certificationMax} or lower`, remove: () => rerun({ ...criteria, certificationMax: null }) }] : []),
+    ...(criteria.avoidText ? [{ label: `Avoiding: ${criteria.avoidText}`, remove: () => rerun({ ...criteria, avoidText: null, emotionalIntensityMax: null, suspenseMax: null }) }] : []),
   ];
 
   const visible = results.filter((r) => !hidden.includes(r.film.id));

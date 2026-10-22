@@ -35,6 +35,23 @@ java -jar $JAR --job=sync-new --spring.main.web-application-type=none
 
 No token yet? (Not needed once you have run the ingest; the seed rows use ids 9001 to 9006 and 90010 to 90032, so delete them before mixing with real data.) `docker compose exec -T db psql -U rollingnow -d rollingnow < api/dev/seed.sql` loads six public-domain sample films so the web app can run against the api.
 
+### Enrich the catalogue (tags and embeddings)
+
+Needs `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` (and `CEREBRAS_API_KEY` for the pilot comparison) in the environment. Load them from `web/.env.local` without printing them: `set -a; . web/.env.local; set +a`.
+
+```bash
+java -jar $JAR --job=pilot-tags --n=100 --out=/tmp/pilot.json --spring.main.web-application-type=none   # compare providers on a stratified sample, nothing stored
+java -jar $JAR --job=tag-movies --provider=anthropic --concurrency=16 --spring.main.web-application-type=none   # mood and theme tags for every film
+java -jar $JAR --job=embed-movies --spring.main.web-application-type=none                                        # embeddings for tagged films
+java -jar $JAR --job=eval-chat --golden=eval/golden.json --out=/tmp/eval-chat.json --spring.main.web-application-type=none   # run the golden chat questions
+```
+
+Tagging uses Claude Haiku 5.5 (about 1,500 input tokens and 140 output tokens per film, so the whole catalogue costs a few dollars). Films that fail (usually rate limits) are simply picked up by the next run. Hand-reviewed tags (`movie_tag.reviewed`) are never overwritten.
+
+### Chat
+
+`POST /api/chat` with `{message, criteria?, excludeIds?}` returns `{criteria, reply, results[{film, reasons, explanation, moods}], clarification, notes}`. Claude turns the message into structured criteria; the catalogue and plain ranking code choose the films; Claude only phrases one sentence per film from the supplied facts, with a template fallback. `POST /api/chat/search` re-runs edited criteria without the model parsing anything. Daily limits per client and in total are in `application.yml` (`rollingnow.chat`). `GET /api/movies/vibe?q=` returns the films nearest to a free-text feeling.
+
 ### Read API
 
 `GET /api/home`, `/api/movies/{id}`, `/api/movies/search?q&mood&runtimeMax&decade&sort&region&providers`, `/api/new?region&providers`, `/api/people/{id}`, `/api/providers?region`. The JSON mirrors `web/src/lib/types.ts`.

@@ -6,15 +6,40 @@ export async function loadFilm(id: string) {
   return getFilmDetail(id);
 }
 
-import { parse, run } from "@/lib/ask";
-import type { Criteria } from "@/lib/ask-types";
+import { parse, run, emptyLegacy } from "@/lib/ask";
+import { apiPost } from "@/lib/api";
+import { fromLegacy, toLegacy, type AskError, type AskResponse, type Criteria } from "@/lib/ask-types";
 
-export async function askMessage(message: string, prev: Criteria) {
-  return run(parse(message, prev));
+const friendly = (status: number, message: string) =>
+  status === 429 ? message || "Chat is busy right now. Try again later." : status === 400 ? "That message could not be used. Try rephrasing it." : "Chat is not available right now.";
+
+/** Offline answer from the keyword engine, shaped like the api's. Used when the api or Claude is not available. */
+async function offline(message: string | null, prev: Criteria | null): Promise<AskResponse> {
+  const legacy = message === null ? toLegacy(prev ?? fromLegacy(emptyLegacy)) : parse(message, prev ? toLegacy(prev) : emptyLegacy);
+  const res = await run(legacy);
+  return {
+    criteria: fromLegacy(res.criteria),
+    reply: res.reply,
+    clarification: null,
+    notes: [],
+    results: res.results.map((r) => ({ film: r.film, reasons: [], explanation: r.reason, moods: r.moods })),
+  };
 }
 
-export async function askCriteria(criteria: Criteria) {
-  return run(criteria);
+/** A message from the person. With the api up this is Claude plus the catalogue; otherwise the offline engine. */
+export async function askMessage(message: string, prev: Criteria | null, excludeIds: string[]): Promise<AskResponse | AskError> {
+  const res = await apiPost<AskResponse>("/api/chat", { message, criteria: prev, excludeIds: excludeIds.map(Number).filter(Number.isFinite) });
+  if (res?.ok) return res.data;
+  if (res && !res.ok && res.status !== 503) return { error: friendly(res.status, res.message) };
+  return offline(message, prev);
+}
+
+/** Re-run with edited criteria (a chip removed), no language model involved. */
+export async function askCriteria(criteria: Criteria, excludeIds: string[]): Promise<AskResponse | AskError> {
+  const res = await apiPost<AskResponse>("/api/chat/search", { criteria, excludeIds: excludeIds.map(Number).filter(Number.isFinite) });
+  if (res?.ok) return res.data;
+  if (res && !res.ok && res.status !== 503) return { error: friendly(res.status, res.message) };
+  return offline(null, criteria);
 }
 
 import { getProviders } from "@/lib/providers";

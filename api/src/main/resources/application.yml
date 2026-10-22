@@ -28,3 +28,15 @@ rollingnow:
     regions: CA,IN,US,GB
     schedule:
       enabled: false      # set true to refresh new releases and providers nightly
+  llm:
+    anthropic:
+      api-key: ${ANTHROPIC_API_KEY:}
+      model: claude-haiku-5-5
+    cerebras:
+      api-key: ${CEREBRAS_API_KEY:}
+      model: gpt-oss-120b
+      base-url: https://api.cerebras.ai/v1
+    openai:
+      api-key: ${OPENAI_API_KEY:}
+      model: text-embedding-3-small
+      base-url: https://api.openai.com/v1

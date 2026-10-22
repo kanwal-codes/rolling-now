@@ -12,3 +12,19 @@ export async function api<T>(path: string): Promise<T | null> {
     return null;
   }
 }
+
+/** POST JSON. Distinguishes "api not available" (null) from an api answer that says no, so callers can show the api's message. */
+export async function apiPost<T>(path: string, body: unknown): Promise<{ ok: true; data: T } | { ok: false; status: number; message: string } | null> {
+  if (!base) return null;
+  try {
+    const res = await fetch(base + path, { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body), cache: "no-store" });
+    if (res.ok) return { ok: true, data: (await res.json()) as T };
+    let message = "";
+    try {
+      message = ((await res.json()) as { message?: string }).message ?? "";
+    } catch {}
+    return { ok: false, status: res.status, message };
+  } catch {
+    return null;
+  }
+}

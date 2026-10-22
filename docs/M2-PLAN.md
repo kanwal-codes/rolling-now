@@ -1,0 +1,24 @@
+# M2 plan: enrichment (mood tags and embeddings)
+
+Goal (SPEC section 4 and 11): every film in the catalogue gets controlled-vocabulary mood and thematic tags and an embedding, so the read API can filter by mood, find similar films by feel, and answer vibe queries. Done when tag accuracy is at least 80% on a hand-check and vector search returns sensible neighbours.
+
+## Design
+
+- **Vocabulary** (SPEC 4.1) lives in one Java class and is enforced in code, not only in the prompt: whatever a model returns is normalised (unknown values dropped, numbers clamped, lists capped) before it is stored. A model can only ever produce a wrong tag, never a value outside the vocabulary.
+- **Input to the model** is title, year, language, genres, keywords, tagline, overview and nothing else. TMDB text is untrusted, and the output is constrained, so prompt injection can at worst cause a wrong tag.
+- **Providers** behind one `Tagger` interface: Anthropic (`claude-haiku-5-5`, structured output via the official Java SDK) and Cerebras (`gpt-oss-120b`, OpenAI-compatible chat completions with a JSON schema). Both are measured in the pilot; one is chosen for the full run. `movie_tag.model` and `prompt_version` record who tagged what, so reruns can be targeted.
+- **Embeddings**: OpenAI `text-embedding-3-small` (1536 dims) over `title (year). genres. keywords. tagline. overview. summary. moods.`, stored with an `input_hash` so only changed inputs are re-embedded.
+- **Jobs** (CLI, like ingest): `tag-movies`, `embed-movies`, `pilot-tags` (dry run: both providers on the same sample, written to a JSON file, nothing stored).
+- **Read API after M2**: the UI moods come from tags when a film is tagged (genre fallback otherwise); `similar` uses vector neighbours when available; film detail returns the one-sentence vibe `summary`; a new `GET /api/movies/vibe?q=` embeds the query and returns nearest films.
+
+## Pilot and gates
+
+1. Pilot on 100 films, stratified (50 English, 50 Hindi, including thin overviews), identical for both providers.
+2. Measure: out-of-vocabulary rate, null rate on thin overviews, agreement between the two models per field, tokens per film and projected cost for the full catalogue.
+3. Hand-check 30 films (read the overview, judge each tag set right / partly / wrong). Gate: at least 80% right-or-partly with no systematic failure. If Haiku fails, move up to Sonnet 5.5 as SPEC 4.2 says.
+4. Cost gate: the full run proceeds automatically if the projected spend is under about 30 USD; otherwise stop and report.
+5. Full run, then embeddings, then retest the read API and run vibe queries by hand.
+
+## Tests
+
+Vocabulary normalisation (pure unit tests), provider request and response handling against mocked HTTP, tag and embedding persistence and nearest-neighbour SQL on Testcontainers, read API with tags (mood filter, similar, vibe endpoint with a stub embedding client).

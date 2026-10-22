@@ -57,6 +57,20 @@ export const REGIONS = [
   { code: "GB", name: "United Kingdom" },
 ] as const;
 
+// The enrichment layer: AI-generated tags. Fields are null when the model could not tell.
+export type Vibe = {
+  summary: string | null;
+  moods: string[];
+  energy: number | null;
+  emotionalIntensity: number | null;
+  pacing: string | null;
+  romanceLevel: number | null;
+  suspense: number | null;
+  humor: string[];
+  contexts: string[];
+  confidence: number;
+};
+
 export type FilmDetail = Film & {
   genres: string[];
   directors: Credit[];
@@ -70,4 +84,5 @@ export type FilmDetail = Film & {
   moods: MoodKey[];
   similar: Film[];
   availability: Record<string, RegionAvailability>;
+  vibe?: Vibe | null;
 };
