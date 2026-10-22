@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Rolling Now — refined direction</title>
+<meta name="viewport" content="width=1440">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Instrument+Serif:ital@0;1&display=swap">
+<style>
+:root{
+  --ground:#F6F2EA; --panel:#EDE6D9; --ink:#181513; --muted:#7A7168; --line:#E2DACB; --white:#FFFEFB; --outline:rgba(24,21,19,.16);
+  --cozy:#8FCDB1; --fun:#EBD86E; --love:#F2A7BC; --tense:#F2A18A; --spooky:#BFA6F2;
+  --sans:"Geist",system-ui,sans-serif; --serif:"Instrument Serif",Georgia,serif;
+  --ease:cubic-bezier(.19,1,.22,1);
+}
+.night{--ground:#0F0E0D; --panel:#1A1815; --ink:#F3EEE5; --muted:#9A9087; --line:#2A2622; --white:#171513; --outline:rgba(243,238,229,.2)}
+*{box-sizing:border-box;margin:0}
+body{background:#26221F;color:var(--ink);font:400 16px/1.45 var(--sans);-webkit-font-smoothing:antialiased;padding-bottom:80px}
+.cap{font:400 14px/1.4 var(--sans);color:#b3a99d;padding:34px 56px 14px;max-width:1440px;margin:0 auto}
+.cap b{color:#fff;font-weight:500}
+.board{position:relative;width:1440px;height:900px;overflow:hidden;background:var(--ground);color:var(--ink);margin:0 auto}
+.board.short{height:400px}
+
+/* nav */
+.nav{position:absolute;left:56px;right:56px;top:24px;height:44px;display:flex;align-items:center;justify-content:space-between;z-index:20;font-size:15px}
+.brand{font:600 21px/1 var(--sans);letter-spacing:-.04em}
+.links{display:flex;gap:34px;color:var(--muted)}
+.links a{transition:color .3s var(--ease)}.links a:hover{color:var(--ink)}
+.links a.on{color:var(--ink);font-weight:500}
+.cta{display:flex;align-items:center;gap:22px}
+.pill{display:inline-flex;align-items:center;justify-content:center;height:42px;padding:0 20px;border-radius:999px;background:var(--ink);color:var(--white);font:500 15px/1 var(--sans);transition:transform .5s var(--ease)}
+.pill:hover{transform:translateY(-2px)}
+.pill.line{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--outline)}
+.pill.sm{height:36px;padding:0 16px;font-size:14px}
+.pill.lt{background:#fff;color:#181513}
+.link{font-size:14px;color:var(--muted)}
+.frame{position:absolute;border-radius:28px;overflow:hidden;background:var(--panel)}
+.chip{display:inline-flex;align-items:center;height:38px;padding:0 17px;border-radius:999px;font:400 15px/1 var(--sans);box-shadow:inset 0 0 0 1px var(--outline);color:var(--ink);transition:background .3s var(--ease)}
+.chip:hover{background:rgba(127,127,127,.12)}
+.chip.on{background:var(--ink);color:var(--white);box-shadow:none}
+
+/* posters: quiet cinematic stills (placeholder art, fictional titles) */
+.poster{position:relative;aspect-ratio:2/3;border-radius:14px;overflow:hidden;isolation:isolate;transition:transform .7s var(--ease);
+  background:radial-gradient(120% 60% at 100% 0,rgba(255,232,196,.3),transparent 60%),linear-gradient(165deg,var(--a),var(--b));box-shadow:0 14px 34px rgba(30,20,10,.2)}
+.poster:hover{transform:translateY(-6px)}
+.poster .sun{position:absolute;width:var(--ss,54%);aspect-ratio:1;left:var(--sx,23%);top:var(--sy,20%);border-radius:50%;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.06))}
+.poster::before{content:"";position:absolute;inset:0;background:linear-gradient(transparent 45%,rgba(0,0,0,.55));z-index:1}
+.poster::after{content:"";position:absolute;inset:0;opacity:.14;mix-blend-mode:overlay;z-index:2;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+.poster b{position:absolute;left:11%;right:11%;bottom:9%;font:500 17px/1.02 var(--sans);letter-spacing:-.03em;color:#fff;z-index:3}
+.p1{--a:#D9895F;--b:#3A1F1A}.p2{--a:#7C93D6;--b:#141D3D}.p3{--a:#E8B15E;--b:#47280F}
+.p4{--a:#86B8A1;--b:#14352B}.p5{--a:#7E5FC4;--b:#170F34}.p6{--a:#C5C260;--b:#35380F}
+
+/* ---------- A: Home ---------- */
+.A .frame.hero{left:56px;top:96px;width:1328px;height:704px;background:radial-gradient(45% 60% at 70% 100%,rgba(143,205,177,.5),transparent 70%),var(--panel)}
+.night .A .frame.hero,.A.night .frame.hero{background:radial-gradient(45% 60% at 70% 100%,rgba(143,205,177,.22),transparent 70%),var(--panel)}
+.A .frame.next{left:56px;top:816px;width:1328px;height:704px;background:var(--white);box-shadow:inset 0 0 0 1px var(--line)}
+.A .frame.next h3{position:absolute;left:44px;top:26px;font:500 20px/1 var(--sans);letter-spacing:-.03em}
+.A h1{position:absolute;left:96px;top:176px;font:500 96px/1 var(--sans);letter-spacing:-.055em}
+.swap{display:inline-block;height:1.2em;overflow:hidden;vertical-align:top}
+.swap-in{display:block;animation:roll 15s infinite}
+.swap-in>span{display:block;width:max-content;height:1.2em}
+.swap-in em{font:italic 400 1.1em/.95 var(--serif);letter-spacing:-.02em;text-decoration:underline;text-decoration-color:var(--c);text-decoration-thickness:.06em;text-underline-offset:.1em;padding-right:.04em}
+@keyframes roll{0%,16%{transform:translateY(0)}20%,36%{transform:translateY(-20%)}40%,56%{transform:translateY(-40%)}60%,76%{transform:translateY(-60%)}80%,96%{transform:translateY(-80%)}100%{transform:translateY(-80%)}}
+.A .prompt{position:absolute;left:96px;top:532px;width:620px;height:68px;border-radius:999px;background:var(--white);box-shadow:inset 0 0 0 1px var(--line),0 8px 24px rgba(30,20,10,.06);display:flex;align-items:center;padding:0 10px 0 28px;font:400 20px/1 var(--sans)}
+.A .prompt .go{margin-left:auto;width:48px;height:48px;border-radius:50%;background:var(--ink);color:var(--white);display:grid;place-content:center;font-size:20px}
+.A .chips{position:absolute;left:96px;top:624px;display:flex;gap:8px}
+.cols{position:absolute;left:884px;top:96px;width:416px;height:704px;overflow:hidden;z-index:2;-webkit-mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent);mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent)}
+.col{position:absolute;top:0;width:200px;animation:drift 90s linear infinite}
+.col.b{left:216px;animation-direction:reverse;animation-delay:-30s}
+.col .poster{margin-bottom:16px}
+@keyframes drift{to{transform:translateY(-50%)}}
+.pick{position:absolute;left:820px;top:620px;width:330px;padding:18px 20px;border-radius:20px;background:var(--white);box-shadow:0 20px 50px rgba(30,20,10,.18),inset 0 0 0 1px var(--line);z-index:5}
+.pick small{font-size:13px;color:var(--muted)}
+.pick strong{display:block;font:500 20px/1.2 var(--sans);letter-spacing:-.03em;margin:3px 0}
+.pick p{font-size:15px;color:var(--muted)}
+.pick .more{display:inline-block;margin-top:10px;font:500 14px/1 var(--sans)}
+
+/* ---------- B: Discover ---------- */
+.B .chat{position:absolute;left:56px;top:96px;bottom:36px;width:440px;padding:6px 8px 0 0}
+.B .chat .t{font-size:14px;color:var(--muted);margin-bottom:34px}
+.B .a{font:400 22px/1.38 var(--sans);letter-spacing:-.025em;margin-bottom:26px;max-width:380px}
+.B .me{margin:0 0 26px auto;width:max-content;max-width:330px;padding:12px 20px;border-radius:22px;background:var(--panel);font-size:17px}
+.B .under{font-size:15px;color:var(--muted);margin:-12px 0 22px}
+.B .under b{color:var(--ink);font-weight:500}
+.B .quick{display:flex;gap:8px;flex-wrap:wrap}
+.B .input{position:absolute;left:0;right:8px;bottom:0;height:60px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--outline);background:var(--white);display:flex;align-items:center;padding:0 8px 0 24px;font-size:17px;color:var(--muted)}
+.B .input .go{margin-left:auto;width:44px;height:44px;border-radius:50%;background:var(--ink);color:var(--white);display:grid;place-content:center}
+.B .res{position:absolute;left:552px;right:56px;top:96px}
+.feat{position:relative;height:330px;border-radius:28px;overflow:hidden;color:#fff;
+  background:radial-gradient(60% 90% at 88% 20%,rgba(255,235,205,.55),transparent 55%),linear-gradient(115deg,#3A1F1A 15%,#C97A52 100%)}
+.feat::before{content:"";position:absolute;right:90px;top:-40px;width:360px;height:360px;border-radius:50%;background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,.04))}
+.feat::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.55),transparent 65%)}
+.feat>*{position:relative;z-index:2}
+.feat .lbl{position:absolute;left:36px;top:30px;font:500 13px/1 var(--sans);padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.18);backdrop-filter:blur(10px)}
+.feat .sc{position:absolute;right:36px;top:34px;font:500 15px/1 var(--sans)}
+.feat h3{position:absolute;left:36px;bottom:140px;font:500 52px/1 var(--sans);letter-spacing:-.05em}
+.feat .meta{position:absolute;left:36px;bottom:104px;font-size:15px;opacity:.8}
+.feat .why{position:absolute;left:36px;bottom:42px;font-size:17px;max-width:420px;opacity:.95}
+.feat .acts{position:absolute;right:36px;bottom:36px;display:flex;gap:18px;align-items:center;font-size:14px}
+.feat .acts span.t{opacity:.85}
+.crow{display:grid;grid-template-columns:72px 1fr auto;gap:22px;align-items:center;height:118px;border-bottom:1px solid var(--line)}
+.crow .poster{width:72px;border-radius:10px;box-shadow:0 6px 14px rgba(30,20,10,.14)}
+.crow .poster b{display:none}
+.crow h4{font:500 24px/1.1 var(--sans);letter-spacing:-.04em}
+.crow .meta{font-size:14px;color:var(--muted);margin:4px 0 6px}
+.crow .why{font-size:15px}
+.crow .acts{display:flex;gap:16px;align-items:center}
+.more-l{margin-top:18px;font:500 14px/1 var(--sans);color:var(--muted)}
+
+/* ---------- C: Film page ---------- */
+.C .frame{left:56px;top:96px;width:1328px;height:760px;background:var(--panel)}
+.C .banner{position:absolute;left:0;right:0;top:0;height:304px;
+  background:radial-gradient(40% 120% at 78% 10%,rgba(255,236,205,.6),transparent 60%),linear-gradient(105deg,#47280F 10%,#E8B15E 100%)}
+.C .banner::before{content:"";position:absolute;right:260px;top:-60px;width:300px;height:300px;border-radius:50%;background:linear-gradient(180deg,rgba(255,255,255,.45),rgba(255,255,255,.04))}
+.C .banner::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 55%,var(--panel))}
+.C .back{position:absolute;left:100px;top:124px;font-size:14px;color:#fff;z-index:3;opacity:.9}
+.C .poster{position:absolute;left:100px;top:290px;width:264px;box-shadow:0 30px 60px rgba(30,20,10,.35);z-index:4}
+.C .poster b{font-size:26px}
+.C .info{position:absolute;left:420px;top:350px;width:880px;z-index:4}
+.C .tags{font-size:15px;color:var(--muted);margin-bottom:14px}
+.C h1{font:500 76px/1 var(--sans);letter-spacing:-.055em;white-space:nowrap}
+.C h1 em{font:italic 400 1.1em/.9 var(--serif);letter-spacing:-.02em}
+.C .sub{margin-top:18px;font-size:17px;color:var(--muted)}
+.C .over{margin-top:20px;font-size:20px;line-height:1.5;max-width:600px;letter-spacing:-.01em}
+.C .fit{margin-top:22px;font-size:15px;color:var(--muted);display:flex;gap:26px}
+.C .fit span::before{content:"✓";color:var(--ink);margin-right:8px}
+.C .acts{margin-top:26px;display:flex;gap:10px;align-items:center}
+.C .ask{position:absolute;left:100px;top:760px;width:700px;height:56px;border-radius:999px;background:var(--white);box-shadow:inset 0 0 0 1px var(--line);display:flex;align-items:center;padding:0 8px 0 24px;font-size:16px;color:var(--muted);z-index:4}
+.C .ask .go{margin-left:auto;width:40px;height:40px;border-radius:50%;background:var(--ink);color:var(--white);display:grid;place-content:center}
+
+/* ---------- D: onboarding + phone ---------- */
+.D .ob{position:absolute;left:56px;top:96px;width:900px;height:764px;border-radius:28px;background:var(--white);box-shadow:inset 0 0 0 1px var(--line);padding:44px 48px}
+.D .ob h2{font:500 52px/1 var(--sans);letter-spacing:-.055em}
+.D .ob h2 em{font:italic 400 1.1em/.9 var(--serif);letter-spacing:-.02em}
+.D .ob p{margin-top:12px;font-size:17px;color:var(--muted)}
+.D .langs{display:flex;gap:8px;margin:26px 0 28px}
+.D .grid{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}
+.D .grid .poster{border-radius:12px;box-shadow:none}
+.D .grid .poster b{font-size:13px}
+.D .grid .poster.sel{outline:2px solid var(--ink);outline-offset:3px}
+.D .ck{position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;font-size:13px;display:grid;place-content:center;z-index:4}
+.D .ob .foot{position:absolute;left:48px;right:48px;bottom:34px;display:flex;justify-content:space-between;align-items:center;font-size:15px;color:var(--muted);gap:30px}
+.D .bar{flex:1;max-width:360px;display:flex;align-items:center;gap:14px}
+.D .bar i{flex:1;height:3px;border-radius:3px;background:var(--line);position:relative}
+.D .bar i::after{content:"";position:absolute;left:0;top:0;bottom:0;width:60%;border-radius:3px;background:var(--ink)}
+.phoneW{position:absolute;left:1010px;top:50px;width:376px;height:790px;border-radius:54px;border:10px solid #181513;background:var(--ground);overflow:hidden}
+.phoneW .top{position:absolute;left:22px;right:22px;top:26px;display:flex;justify-content:space-between;align-items:center}
+.phoneW .brand{font-size:19px}
+.phoneW .bur{display:grid;gap:6px}.phoneW .bur i{display:block;width:24px;height:1.5px;background:var(--ink)}
+.phoneW .frame{left:14px;right:14px;top:86px;height:620px;border-radius:26px;background:radial-gradient(60% 40% at 90% 100%,rgba(143,205,177,.5),transparent 70%),var(--panel)}
+.phoneW h1{position:absolute;left:34px;top:130px;font:500 44px/1.02 var(--sans);letter-spacing:-.055em;white-space:nowrap}
+.phoneW h1 em{font:italic 400 1.1em/.95 var(--serif);letter-spacing:-.02em;text-decoration:underline;text-decoration-color:var(--cozy);text-decoration-thickness:.06em;text-underline-offset:.1em}
+.phoneW .prompt{position:absolute;left:30px;right:30px;top:330px;height:60px;border-radius:999px;background:var(--white);box-shadow:inset 0 0 0 1px var(--line);display:flex;align-items:center;padding:0 8px 0 22px;font-size:16px}
+.phoneW .prompt .go{margin-left:auto;width:44px;height:44px;border-radius:50%;background:var(--ink);color:var(--white);display:grid;place-content:center}
+.phoneW .chips{position:absolute;left:30px;right:30px;top:410px;display:flex;gap:8px;flex-wrap:wrap}
+.phoneW .scrim{position:absolute;inset:0;background:rgba(24,21,19,.35);z-index:5}
+.phoneW .drawer{position:absolute;left:0;top:0;bottom:0;width:290px;background:var(--ground);z-index:6;border-radius:0 28px 28px 0;padding:30px 28px}
+.phoneW .drawer nav{margin-top:56px;display:grid;gap:22px;font:500 30px/1 var(--sans);letter-spacing:-.045em}
+.phoneW .drawer nav a{color:var(--muted)}.phoneW .drawer nav a.on{color:var(--ink)}
+.phoneW .drawer .tail{position:absolute;left:28px;right:28px;bottom:30px;display:grid;gap:10px}
+.phoneW .drawer .pill{height:50px}
+.phoneW .drawer small{text-align:center;color:var(--muted);font-size:13px;margin-top:6px}
+
+/* ---------- E: feel ---------- */
+.E{padding:48px 56px}
+.E h2{font:500 32px/1 var(--sans);letter-spacing:-.05em;margin-bottom:26px}
+.E .row4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.E .cell{height:200px;border-radius:24px;background:var(--white);box-shadow:inset 0 0 0 1px var(--line);position:relative;overflow:hidden}
+.E .cell .vis{position:absolute;left:24px;top:22px;right:24px;height:90px}
+.E .cell .lab{position:absolute;left:24px;bottom:20px;right:24px;font:500 17px/1.2 var(--sans);letter-spacing:-.02em}
+.E .cell .lab small{display:block;font:400 14px/1.4 var(--sans);color:var(--muted);margin-top:4px;letter-spacing:0}
+.E .w{font:italic 400 52px/1 var(--serif);letter-spacing:-.02em}
+.E .w em{font-style:italic;text-decoration:underline;text-decoration-color:var(--c);text-decoration-thickness:.06em;text-underline-offset:.1em}
+.E .stack .poster{position:absolute;width:44px;margin-top:-6px;border-radius:9px;box-shadow:0 6px 14px rgba(30,20,10,.15)}
+.E .heart{width:56px;height:56px;border-radius:50%;background:var(--ink);color:var(--white);display:grid;place-content:center;font-size:22px;box-shadow:0 0 0 8px rgba(127,127,127,.12),0 0 0 18px rgba(127,127,127,.06)}
+.E .glow{height:90px;border-radius:16px;background:radial-gradient(60% 90% at 25% 50%,rgba(143,205,177,.7),transparent 70%),radial-gradient(60% 90% at 80% 50%,rgba(242,167,188,.6),transparent 70%)}
+</style></head>
+<body>
+
+<!-- ============ A. HOME ============ -->
+<div class="cap"><b>A · Home</b> — the poster columns drift slowly (that's the “rolling”). The serif word keeps changing; the next row peeks in below.</div>
+<div class="board A" id="home">
+  <div class="nav"><div class="brand">Rolling Now</div>
+    <div class="links"><a class="on">For you</a><a>Discover</a><a>Search</a><a>Library</a></div>
+    <div class="cta"><span class="link">Sign in</span><span class="pill">Get started</span></div></div>
+  <div class="frame hero"></div>
+  <h1>In the mood<br>for something<br><span class="swap"><span class="swap-in">
+    <span><em style="--c:var(--cozy)">cozy</em>?</span><span><em style="--c:var(--fun)">funny</em>?</span><span><em style="--c:var(--love)">dreamy</em>?</span><span><em style="--c:var(--tense)">gripping</em>?</span><span><em style="--c:var(--spooky)">spooky</em>?</span>
+  </span></span></h1>
+  <div class="prompt">a warm hug after a terrible day<span class="go">→</span></div>
+  <div class="chips"><span class="chip on">Cozy</span><span class="chip">Funny</span><span class="chip">Romantic</span><span class="chip">Thoughtful</span><span class="chip">Tense</span></div>
+  <div class="cols"><div class="col a" data-seq="0,3,2,5,1,4"></div><div class="col b" data-seq="4,2,1,0,5,3"></div></div>
+  <div class="pick"><small>Tonight's pick for you</small><strong>Slow Train to Jaipur</strong><p>Gentle, short, and it ends warmly.</p><span class="more">See why →</span></div>
+  <div class="frame next"><h3>Because you loved Slow Train to Jaipur</h3></div>
+</div>
+
+<!-- ============ B. DISCOVER ============ -->
+<div class="cap"><b>B · Discover</b> — the best match gets the stage; the rest are quiet rows underneath.</div>
+<div class="board B">
+  <div class="nav"><div class="brand">Rolling Now</div>
+    <div class="links"><a>For you</a><a class="on">Discover</a><a>Search</a><a>Library</a></div>
+    <div class="cta"><span class="link">Sign in</span><span class="pill">Get started</span></div></div>
+  <div class="chat">
+    <div class="t">New chat</div>
+    <p class="a">Tell me what you feel like watching. A mood, an actor, a vibe.</p>
+    <div class="me">something relaxing in Hindi, under two hours</div>
+    <p class="a">Here are 10 gentle Hindi films under two hours.</p>
+    <p class="under">Understood: <b>Relaxing</b> · <b>Hindi</b> · <b>Under 2 hours</b> &nbsp;·&nbsp; Edit</p>
+    <div class="quick"><span class="chip">Make it newer</span><span class="chip">More like #1</span><span class="chip">Surprise me</span></div>
+    <div class="input">Refine, or ask anything<span class="go">↑</span></div>
+  </div>
+  <div class="res">
+    <div class="feat"><span class="lbl">Best match</span><span class="sc">★ 7.8</span>
+      <h3>Paper Lanterns</h3><div class="meta">2019 · 1h 52m · Hindi</div>
+      <p class="why">A gentle, slow-burn romance. Short enough for tonight, and it ends happy.</p>
+      <div class="acts"><span class="pill lt sm">Loved it</span><span class="t">Not for me</span><span class="t">Save</span></div></div>
+    <div style="margin-top:14px">
+      <div class="crow"><div class="poster p2" style="--sx:40%;--sy:26%;--ss:40%"><i class="sun"></i></div><div><h4>Monsoon Letters</h4><div class="meta">2016 · 1h 44m · Hindi · ★ 7.4</div><div class="why">Rainy-day letters between two old friends. Soft and nostalgic.</div></div><div class="acts"><span class="pill sm">Loved it</span><span class="link">Not for me</span><span class="link">Save</span></div></div>
+      <div class="crow"><div class="poster p4" style="--sx:10%;--sy:30%;--ss:45%"><i class="sun"></i></div><div><h4>The Quiet Garden</h4><div class="meta">2021 · 1h 38m · Hindi · ★ 7.6</div><div class="why">A slow, sunny story about starting over. Lovely ending.</div></div><div class="acts"><span class="pill sm">Loved it</span><span class="link">Not for me</span><span class="link">Save</span></div></div>
+      <div class="crow" style="border:0"><div class="poster p3"><i class="sun"></i></div><div><h4>Slow Train to Jaipur</h4><div class="meta">2021 · 1h 38m · Hindi · ★ 7.6</div><div class="why">A long train ride, a gentle friendship. Calm from start to finish.</div></div><div class="acts"><span class="pill sm">Loved it</span><span class="link">Not for me</span><span class="link">Save</span></div></div>
+    </div>
+    <div class="more-l">Show 7 more →</div>
+  </div>
+</div>
+
+<!-- ============ C. FILM PAGE ============ -->
+<div class="cap"><b>C · Film page</b> — a wide still opens the page, the poster overlaps it, and the title can carry one serif word.</div>
+<div class="board C">
+  <div class="nav"><div class="brand">Rolling Now</div>
+    <div class="links"><a>For you</a><a class="on">Discover</a><a>Search</a><a>Library</a></div>
+    <div class="cta"><span class="link">Sign in</span><span class="pill">Get started</span></div></div>
+  <div class="frame"><div class="banner"></div></div>
+  <div class="back">← Back to results</div>
+  <div class="poster p3"><i class="sun"></i><b>Slow Train<br>to Jaipur</b></div>
+  <div class="info">
+    <div class="tags">Relaxing · Nostalgic · Thoughtful</div>
+    <h1>Slow Train to <em>Jaipur</em></h1>
+    <div class="sub">2021 &nbsp;·&nbsp; 1h 38m &nbsp;·&nbsp; Hindi &nbsp;·&nbsp; 7.6 from 3,204 ratings</div>
+    <p class="over">Two strangers share a long train ride across Rajasthan, and a gentle friendship slowly unfolds between stations.</p>
+    <div class="fit"><span>Hindi, under 2 hours</span><span>Slow, calm pacing</span><span>Warm, bittersweet ending</span></div>
+    <div class="acts"><span class="pill">Add to watchlist</span><span class="pill line">Watched</span><span class="pill line">Loved it</span><span class="link" style="margin-left:10px">Not for me</span></div>
+  </div>
+  <div class="ask">Ask anything about this film<span class="go">↑</span></div>
+</div>
+
+<!-- ============ D. ONBOARDING + PHONE ============ -->
+<div class="cap"><b>D · First visit and phone</b> — tap a few films you love, with a quiet progress bar; on phones the menu is a simple drawer.</div>
+<div class="board D">
+  <div class="ob">
+    <h2>Pick a few you <em>love.</em></h2>
+    <p>The more you pick, the better your recommendations get.</p>
+    <div class="langs"><span class="chip on">Hindi</span><span class="chip">English</span><span class="chip">Both</span></div>
+    <div class="grid">
+      <div class="poster p1 sel" style="--sx:18%;--sy:14%;--ss:60%"><i class="sun"></i><b>Paper<br>Lanterns</b><span class="ck">✓</span></div>
+      <div class="poster p2" style="--sx:40%;--sy:26%;--ss:40%"><i class="sun"></i><b>Monsoon<br>Letters</b></div>
+      <div class="poster p5" style="--sx:45%;--sy:12%;--ss:38%"><i class="sun"></i><b>Midnight<br>Chai</b></div>
+      <div class="poster p6 sel" style="--sx:28%;--sy:34%;--ss:50%"><i class="sun"></i><b>Laugh<br>Track</b><span class="ck">✓</span></div>
+      <div class="poster p4" style="--sx:10%;--sy:30%;--ss:45%"><i class="sun"></i><b>The Quiet<br>Garden</b></div>
+      <div class="poster p3 sel"><i class="sun"></i><b>Slow Train<br>to Jaipur</b><span class="ck">✓</span></div>
+      <div class="poster p2"><i class="sun"></i><b>Blue<br>Hour</b></div>
+      <div class="poster p1" style="--sx:40%;--sy:30%;--ss:44%"><i class="sun"></i><b>Kite<br>Season</b></div>
+      <div class="poster p6"><i class="sun"></i><b>Sunday<br>Cricket</b></div>
+      <div class="poster p5" style="--sx:14%;--sy:22%;--ss:56%"><i class="sun"></i><b>Last<br>Metro</b></div>
+      <div class="poster p4"><i class="sun"></i><b>Tea<br>Leaves</b></div>
+      <div class="poster p3" style="--sx:36%;--sy:34%;--ss:42%"><i class="sun"></i><b>Desert<br>Wedding</b></div>
+    </div>
+    <div class="foot"><div class="bar"><span>3 of 5</span><i></i></div><span class="pill">Show my picks</span></div>
+  </div>
+  <div class="phoneW">
+    <div class="top"><div class="brand">Rolling Now</div><div class="bur"><i></i><i></i></div></div>
+    <div class="frame"></div>
+    <h1>In the mood<br>for something<br><span class="swap"><span class="swap-in" style="animation:none"><span><em>cozy</em>?</span></span></span></h1>
+    <div class="prompt">a warm hug…<span class="go">→</span></div>
+    <div class="chips"><span class="chip on">Cozy</span><span class="chip">Funny</span><span class="chip">Romantic</span></div>
+    <div class="scrim"></div>
+    <div class="drawer">
+      <div class="brand">Rolling Now</div>
+      <nav><a class="on">For you</a><a>Discover</a><a>Search</a><a>Library</a></nav>
+      <div class="tail"><span class="pill">Get started</span><span class="pill line">Sign in</span><small>Movie data from TMDB</small></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ E. FEEL ============ -->
+<div class="cap"><b>E · How it feels</b> — quiet and quick. Everything eases out; nothing bounces.</div>
+<div class="board short E">
+  <h2>A few small moments</h2>
+  <div class="row4">
+    <div class="cell"><div class="vis w"><em style="--c:var(--cozy)">cozy</em></div><div class="lab">The word changes<small>The serif word swaps and the glow follows.</small></div></div>
+    <div class="cell stack"><div class="vis"><div class="poster p1" style="left:8px;top:16px;transform:rotate(-5deg)"><i class="sun"></i></div><div class="poster p3" style="left:76px;top:4px;box-shadow:0 14px 26px rgba(30,20,10,.28)"><i class="sun"></i></div><div class="poster p4" style="left:144px;top:16px;transform:rotate(5deg)"><i class="sun"></i></div></div><div class="lab">Posters lift<small>Hover or tap and a poster rises to meet you.</small></div></div>
+    <div class="cell"><div class="vis" style="display:grid;place-content:center;left:0;right:0"><div class="heart">♥</div></div><div class="lab">One tap to love<small>A soft pulse, then the card steps aside.</small></div></div>
+    <div class="cell"><div class="vis"><div class="glow"></div></div><div class="lab">Mood glow<small>A quiet colour behind the page that follows your mood.</small></div></div>
+  </div>
+</div>
+
+<script>
+// build the drifting poster columns (each list is doubled so the loop is seamless)
+const P=[['p1','Paper<br>Lanterns','--sx:18%;--sy:14%;--ss:60%'],['p2','Monsoon<br>Letters','--sx:40%;--sy:26%;--ss:40%'],['p3','Slow Train<br>to Jaipur',''],
+         ['p4','The Quiet<br>Garden','--sx:10%;--sy:30%;--ss:45%'],['p5','Midnight<br>Chai','--sx:45%;--sy:12%;--ss:38%'],['p6','Laugh<br>Track','--sx:28%;--sy:34%;--ss:50%']];
+document.querySelectorAll('.col').forEach(c=>{
+  const s=c.dataset.seq.split(',').map(Number), h=[...s,...s].map(i=>`<div class="poster ${P[i][0]}" style="${P[i][2]}"><i class="sun"></i><b>${P[i][1]}</b></div>`).join('');
+  c.innerHTML=h;
+});
+// Night theme: same Home, dark
+const home=document.getElementById('home'), cap=document.createElement('div');
+cap.className='cap'; cap.innerHTML='<b>F · Night</b> — dark is the default on a phone at 11pm. Same layout, the glow just gets quieter.';
+const night=home.cloneNode(true); night.removeAttribute('id'); night.classList.add('night');
+document.body.append(cap,night);
+</script>
+</body></html>

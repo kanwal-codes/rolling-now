@@ -1,0 +1,50 @@
+<!-- @dsCard group="Discovery" height=700 subtitle="Press Replay for the entrance" -->
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="tok.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&family=Schibsted+Grotesk:wght@400..900&display=swap">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;padding:32px 0 32px 32px;background:var(--ground);color:var(--ink);font:400 16px/26px var(--font-sans);-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;gap:48px;overflow:hidden}
+  .hd{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding-right:32px;margin-bottom:16px}
+  h3{margin:0;font:600 18px/26px var(--font-sans)}
+  .why{margin:0;font:400 14px/22px var(--font-sans);color:var(--ink-muted)}
+  .all{color:var(--ink);font:600 14px/20px var(--font-sans);text-decoration:underline;text-underline-offset:4px;white-space:nowrap}
+  .track{display:flex;gap:12px}
+  .c{flex:none;width:152px;opacity:0;transform:translateY(8px)}
+  .go .c{animation:in var(--dur-slow) var(--ease-out) forwards;animation-delay:calc(var(--k) * 40ms)}
+  @keyframes in{to{opacity:1;transform:none}}
+  .poster{position:relative;display:block;aspect-ratio:2/3;border-radius:var(--radius-sm);overflow:hidden;background:var(--surface-raised);outline:0 solid var(--ink);transition:outline-width var(--dur-fast)}
+  .poster img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+  .poster::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 14%,transparent)}
+  .c:hover .poster{outline-width:var(--ring-width)}
+  .save{position:absolute;right:8px;bottom:8px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--scrim);color:var(--on-scrim);opacity:0;transition:opacity var(--dur-fast);z-index:1}
+  .c:hover .save{opacity:1}
+  .t{margin:10px 0 0;font:600 18px/24px var(--font-display)}
+  .meta{display:flex;align-items:center;gap:8px;font:500 13px/18px var(--font-sans);color:var(--ink-muted);font-variant-numeric:tabular-nums}
+  .meta i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+  .rs{margin:4px 0 0;font:400 14px/22px var(--font-sans);color:var(--ink-muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .btn{position:fixed;right:20px;top:16px;z-index:3;height:36px;padding:0 16px;border-radius:var(--radius-md);border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);font:600 13px/18px var(--font-sans);cursor:pointer}
+  .i{width:18px;height:18px}
+  @media (prefers-reduced-motion:reduce){.c{opacity:1;transform:none}.go .c{animation:none}}
+</style></head>
+<body>
+<button class="btn" id="re">Replay</button>
+<svg width="0" height="0" style="position:absolute"><defs><symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol></defs></svg>
+<div id="root"></div>
+<script>
+const FILMS=[
+ ['the-kid','img/the-kid.jpg','The Kid','1921 · 68 min','cozy','Light tone and a happy ending'],
+ ['safety-last','img/safety-last.jpg','Safety Last!','1923 · 70 min','lively','Same silent-comedy rhythm, under 75 minutes'],
+ ['sherlock-jr','img/sherlock-jr.jpg','Sherlock Jr.','1924 · 45 min','lively','The shortest on your list'],
+ ['the-general','img/the-general.jpg','The General','1926 · 78 min','tense','A chase with a happy ending'],
+ ['gold-rush','img/gold-rush.jpg','The Gold Rush','1925 · 95 min','cozy','Chaplin again, warmer and longer'],
+ ['his-girl-friday','img/his-girl-friday.jpg','His Girl Friday','1940 · 92 min','romantic','Fast talk and a romance'],
+ ['charade','img/charade.jpg','Charade','1963 · 113 min','romantic','Romantic with a little danger']];
+const card=(f,k,reason)=>`<div class="c" style="--k:${k}"><a class="poster" href="#"><img src="${f[1]}" alt="${f[2]}"><span class="save"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><use href="#plus"/></svg></span></a><p class="t">${f[2]}</p><div class="meta"><i style="--c:var(--mood-${f[4]})"></i>${f[3]}</div>${reason?`<p class="rs">${f[5]}</p>`:''}</div>`;
+const row=(t,why,reason,list)=>`<section><div class="hd"><div><h3>${t}</h3>${why?`<p class="why">${why}</p>`:''}</div><a class="all" href="#">See all →</a></div><div class="track">${list.map((f,k)=>card(f,k,reason)).join('')}</div></section>`;
+const root=document.getElementById('root');
+root.innerHTML=row('For your taste','',false,FILMS)+row('Because you loved Sherlock Jr.','Similar pace, and short',true,[FILMS[1],FILMS[3],FILMS[0],FILMS[4],FILMS[2],FILMS[5],FILMS[6]]);
+function play(){root.classList.remove('go');void root.offsetWidth;root.classList.add('go')}
+document.getElementById('re').onclick=play;play();
+</script>
+</body></html>

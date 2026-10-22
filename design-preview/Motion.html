@@ -1,0 +1,67 @@
+<!-- @dsCard group="Signature" height=760 page subtitle="Every motion behaviour, running" -->
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="tok.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&family=Schibsted+Grotesk:wght@400..900&display=swap">
+<style>
+  @property --grade{syntax:'<color>';inherits:true;initial-value:#6fb8a2}
+  *{box-sizing:border-box}
+  body{margin:0;padding:32px;background:var(--ground);color:var(--ink);font:400 16px/26px var(--font-sans);-webkit-font-smoothing:antialiased;display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:40px 32px}
+  .demo{display:flex;flex-direction:column;gap:14px;border-top:1px solid var(--line);padding-top:16px}
+  .demo h4{margin:0;font:600 16px/24px var(--font-sans)}
+  .demo p{margin:0;font:400 13px/20px var(--font-sans);color:var(--ink-muted)}
+  .stage{position:relative;height:180px;border-radius:var(--radius-sm);overflow:hidden;background:var(--surface);display:flex;align-items:center;justify-content:center;gap:10px}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .b{height:36px;padding:0 14px;border-radius:var(--radius-pill);border:1px solid var(--line-strong);background:none;color:var(--ink);font:500 13px/18px var(--font-sans);cursor:pointer;transition:background var(--dur-fast)}
+  .b:hover{background:var(--surface-raised)} .b:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+  .b.pri{background:var(--action);color:var(--on-action);border-color:var(--action);border-radius:var(--radius-md)}
+  .grade{position:absolute;inset:0;background:#000;--grade:var(--mood-cozy);transition:--grade var(--dur-grade) var(--ease-inout)}
+  .grade img{width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(1.05)}
+  .grade::after{content:"";position:absolute;inset:0;background:var(--grade);mix-blend-mode:color;opacity:var(--grade-opacity)}
+  .reel{transform-origin:12px 12px;transition:transform var(--dur-grade) var(--ease-inout)}
+  .big{width:120px;height:120px}
+  .st .m{width:64px;aspect-ratio:2/3;border-radius:var(--radius-sm);overflow:hidden;opacity:0;transform:translateY(8px);background:var(--surface-raised)}
+  .st .m img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+  .st.go .m{animation:in var(--dur-slow) var(--ease-out) forwards;animation-delay:calc(var(--k) * 40ms)}
+  @keyframes in{to{opacity:1;transform:none}}
+  .ring{width:90px;aspect-ratio:2/3;border-radius:var(--radius-sm);overflow:hidden;outline:0 solid var(--ink);transition:outline-width var(--dur-fast)}
+  .ring:hover{outline-width:var(--ring-width)} .ring img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+  .sv{width:44px;height:44px;border-radius:50%;border:0;background:var(--scrim);color:var(--on-scrim);display:grid;place-items:center;cursor:pointer;transition:background var(--dur-fast),color var(--dur-fast)}
+  .sv .k{display:none} .sv.on{background:var(--action);color:var(--on-action)} .sv.on .p{display:none} .sv.on .k{display:block}
+  .dr{position:absolute;inset:0}
+  .dr .pg{position:absolute;inset:0;background:var(--surface-raised)}
+  .dr .dim{position:absolute;inset:0;background:var(--scrim);opacity:0;transition:opacity var(--dur-base) var(--ease-out)}
+  .dr .pn{position:absolute;top:0;bottom:0;left:0;width:56%;background:var(--surface);box-shadow:var(--popover);transform:translateX(-102%);transition:transform var(--dur-base) var(--ease-out);padding:16px;font:600 22px/30px var(--font-display)}
+  .dr.open .dim{opacity:.6}.dr.open .pn{transform:none}
+  .i{width:20px;height:20px}
+  @media (prefers-reduced-motion:reduce){.reel,.grade{transition:none}.st .m{opacity:1;transform:none}.st.go .m{animation:none}}
+</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="ck" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+</defs></svg>
+<script>
+const MOODS=['cozy','lively','romantic','thoughtful','tense','eerie'];
+const ic=(id,c='i')=>`<svg class="${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><use href="#${id}"/></svg>`;
+function reel(){let h='';for(let i=0;i<6;i++){const a=(-90+i*60)*Math.PI/180;h+=`<circle class="h" data-i="${i}" cx="${(12+6.3*Math.cos(a)).toFixed(2)}" cy="${(12+6.3*Math.sin(a)).toFixed(2)}" r="1.7" fill="currentColor"/>`}
+ return `<svg class="big" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.25" fill="none" stroke="currentColor" stroke-width="1.5"/><g class="reel" id="rl">${h}</g><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg>`}
+const btns=(id)=>`<div class="row" id="${id}">${MOODS.map(m=>`<button class="b" data-m="${m}">${m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</div>`;
+const P=['the-kid','safety-last','sherlock-jr','the-general','gold-rush','sunrise'];
+const SRC={'the-kid':'img/the-kid.jpg','safety-last':'img/safety-last.jpg','sherlock-jr':'img/sherlock-jr.jpg','the-general':'img/the-general.jpg','gold-rush':'img/gold-rush.jpg','sunrise':'img/sunrise.jpg'};
+document.body.innerHTML+=`
+<section class="demo"><h4>Colour grade</h4><div class="stage"><div class="grade" id="gr"><img src="img/still-the-kid.jpg" alt=""></div></div>${btns('gb')}<p>dur-grade · ease-inout · a typed colour over a greyscale still</p></section>
+<section class="demo"><h4>Reel turn</h4><div class="stage">${reel()}</div>${btns('rb')}<p>60° per step, the short way round · dur-grade · ease-inout</p></section>
+<section class="demo"><h4>Results arriving</h4><div class="stage st go" id="st">${P.map((p,k)=>`<div class="m" style="--k:${k}"><img src="${SRC[p]}" alt=""></div>`).join('')}</div><div class="row"><button class="b pri" id="sb">Replay</button></div><p>40ms apart · rise 8px · dur-slow · ease-out</p></section>
+<section class="demo"><h4>Poster ring</h4><div class="stage"><div class="ring"><img src="img/charade.jpg" alt=""></div></div><p>Hover the poster · 2px ink outline · dur-fast · nothing lifts</p></section>
+<section class="demo"><h4>Save toggle</h4><div class="stage"><button class="sv" id="sv" aria-label="Save">${ic('plus','i p')}${ic('ck','i k')}</button></div><p>Click · fill and icon swap · dur-fast · no pop</p></section>
+<section class="demo"><h4>Drawer</h4><div class="stage"><div class="dr" id="dr"><div class="pg"></div><div class="dim"></div><div class="pn">For You</div></div></div><div class="row"><button class="b pri" id="db">Open or close</button></div><p>translateX · dur-base · ease-out · page does not move</p></section>`;
+const MIDX=MOODS;let rot=0;
+document.getElementById('gb').onclick=e=>{const b=e.target.closest('[data-m]');if(b)document.getElementById('gr').style.setProperty('--grade',`var(--mood-${b.dataset.m})`)};
+document.getElementById('rb').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const idx=MIDX.indexOf(b.dataset.m),g=document.getElementById('rl');
+ g.querySelectorAll('.h').forEach(h=>h.setAttribute('fill',+h.dataset.i===idx?`var(--mood-${b.dataset.m})`:'currentColor'));
+ const t=-idx*60;const d=((t-rot)%360+540)%360-180;rot+=d;g.style.transform=`rotate(${rot}deg)`};
+const st=document.getElementById('st');document.getElementById('sb').onclick=()=>{st.classList.remove('go');void st.offsetWidth;st.classList.add('go')};
+const sv=document.getElementById('sv');sv.onclick=()=>sv.classList.toggle('on');
+const dr=document.getElementById('dr');document.getElementById('db').onclick=()=>dr.classList.toggle('open');
+</script>
+</body></html>

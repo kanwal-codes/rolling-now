@@ -1,0 +1,68 @@
+<!-- @dsCard group="Frame" height=760 subtitle="Press the menu button on the phone" -->
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="tok.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&family=Schibsted+Grotesk:wght@400..900&display=swap">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;padding:32px;background:var(--surface);color:var(--ink);font:400 16px/26px var(--font-sans);-webkit-font-smoothing:antialiased;display:flex;gap:56px;flex-wrap:wrap;align-items:flex-start}
+  .credit{font:600 12px/16px var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-muted);margin:0 0 14px}
+  .phone{position:relative;width:360px;height:640px;overflow:hidden;border-radius:var(--radius-lg);background:var(--ground);border:1px solid var(--line)}
+  .page{position:absolute;inset:0;padding:72px 16px 16px;display:flex;flex-direction:column;gap:16px}
+  .ph{border-radius:var(--radius-sm);background:var(--surface-raised)}
+  .top{position:absolute;z-index:2;left:0;right:0;top:0;height:56px;display:flex;align-items:center;gap:4px;padding:0 8px;background:var(--surface);border-bottom:1px solid var(--line)}
+  .wm{display:flex;align-items:center;gap:8px;font:600 22px/26px var(--font-display);letter-spacing:-.01em}
+  .wm svg{width:24px;height:24px}
+  .mb{width:44px;height:44px;display:grid;place-items:center;border:0;background:none;color:var(--ink);cursor:pointer}
+  .mb:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+  .av{margin-left:auto;width:32px;height:32px;border-radius:50%;background:var(--surface-raised);margin-right:8px}
+  .dim{position:absolute;z-index:3;inset:0;background:var(--scrim);opacity:0;pointer-events:none;transition:opacity var(--dur-base) var(--ease-out)}
+  .drawer{position:absolute;z-index:4;top:0;bottom:0;left:0;width:300px;transform:translateX(-102%);transition:transform var(--dur-base) var(--ease-out);background:var(--surface);box-shadow:var(--popover);padding:6px 20px 20px;display:flex;flex-direction:column}
+  .open .dim{opacity:.6;pointer-events:auto}.open .drawer{transform:none}
+  .dh{display:flex;align-items:center;justify-content:space-between;height:44px;margin-bottom:12px}
+  .nav a{display:flex;align-items:center;gap:14px;height:60px;border-bottom:1px solid var(--line);font:600 28px/34px var(--font-display);letter-spacing:-.01em;color:var(--ink-muted);text-decoration:none}
+  .nav a:hover,.nav a.on{color:var(--ink)}
+  .nav a i{width:8px;height:8px;border-radius:50%}.nav a.on i{background:var(--ink)}
+  .card{margin-top:auto;border:1px solid var(--line);border-radius:var(--radius-md);padding:16px}
+  .card b{display:block;font:600 16px/24px var(--font-sans)}
+  .card p{margin:4px 0 14px;font:400 14px/22px var(--font-sans);color:var(--ink-muted)}
+  .pri{display:flex;align-items:center;justify-content:center;height:44px;border-radius:var(--radius-md);background:var(--action);color:var(--on-action);font:600 15px/20px var(--font-sans)}
+  .i{width:20px;height:20px}
+  .desk{width:900px;max-width:100%}
+  .dtop{display:flex;align-items:center;gap:32px;height:64px;padding:0 32px;background:var(--surface);border-bottom:1px solid var(--line);border-radius:var(--radius-md) var(--radius-md) 0 0}
+  .dlinks{display:flex;gap:4px;font:500 14px/20px var(--font-sans);color:var(--ink-muted)}
+  .dlinks span{padding:20px 14px 18px;border-bottom:2px solid transparent}
+  .dlinks .on{color:var(--ink);border-bottom-color:var(--ink)}
+  .mini{display:flex;align-items:center;gap:8px;height:40px;width:320px;margin:0 auto;padding:0 6px 0 16px;border-radius:var(--radius-pill);border:1px solid var(--line-strong);color:var(--ink-muted);font:400 14px/20px var(--font-sans)}
+  .mini .go{margin-left:auto;width:28px;height:28px;border-radius:50%;background:var(--action);color:var(--on-action);display:grid;place-items:center}
+  .mini .i,.go .i{width:16px;height:16px}
+  .reel{transform-origin:12px 12px}
+  @media (prefers-reduced-motion:reduce){.drawer,.dim{transition-duration:.01ms}}
+</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="menu" viewBox="0 0 24 24"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="sp" viewBox="0 0 24 24"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3z"/></symbol>
+  <symbol id="up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol>
+</defs></svg>
+<script>
+const ic=(id)=>`<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><use href="#${id}"/></svg>`;
+function reel(m){let h='';const idx=['cozy','lively','romantic','thoughtful','tense','eerie'].indexOf(m);for(let i=0;i<6;i++){const a=(-90+i*60)*Math.PI/180;h+=`<circle cx="${(12+6.3*Math.cos(a)).toFixed(2)}" cy="${(12+6.3*Math.sin(a)).toFixed(2)}" r="1.7" fill="${i===idx?`var(--mood-${m})`:'currentColor'}"/>`}
+ return `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.25" fill="none" stroke="currentColor" stroke-width="1.5"/><g class="reel" style="transform:rotate(${-idx*60}deg)">${h}</g><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg>`}
+document.body.insertAdjacentHTML('beforeend',`
+<section><p class="credit">Phone (press the menu button)</p>
+ <div class="phone" id="ph"><div class="page"><div class="ph" style="height:150px"></div><div class="ph" style="height:210px"></div><div class="ph" style="height:80px"></div></div>
+  <header class="top"><button class="mb" id="mb" aria-label="Menu" aria-expanded="false">${ic('menu')}</button><div class="wm">${reel('cozy')}<span>Rolling Now</span></div><span class="av"></span></header>
+  <div class="dim" id="dim"></div>
+  <aside class="drawer" aria-label="Menu"><div class="dh"><div class="wm">${reel('cozy')}<span>Rolling Now</span></div><button class="mb" id="cb" aria-label="Close menu">${ic('x')}</button></div>
+   <nav class="nav"><a class="on" href="#"><i></i>For You</a><a href="#"><i></i>Discover</a><a href="#"><i></i>Search</a><a href="#"><i></i>Library</a></nav>
+   <div class="card"><b>Get picks tailored to you</b><p>Sign in to save films and teach Rolling Now what you like.</p><span class="pri">Sign in</span></div></aside></div></section>
+<section class="desk"><p class="credit">Tablet and desktop (the compact prompt appears after the headline scrolls away)</p>
+ <div class="dtop"><div class="wm">${reel('romantic')}<span>Rolling Now</span></div><nav class="dlinks"><span class="on">For You</span><span>Discover</span><span>Search</span><span>Library</span></nav>
+  <div class="mini">${ic('sp')}or describe the night<span class="go">${ic('up')}</span></div><span class="av" style="margin:0"></span></div></section>`);
+const ph=document.getElementById('ph'),mb=document.getElementById('mb');
+const set=o=>{ph.classList.toggle('open',o);mb.setAttribute('aria-expanded',o)};
+mb.onclick=()=>set(true);document.getElementById('cb').onclick=()=>set(false);document.getElementById('dim').onclick=()=>set(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')set(false)});
+</script>
+</body></html>

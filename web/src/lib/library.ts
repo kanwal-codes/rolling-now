@@ -1,0 +1,57 @@
+"use client";
+
+import type { Film, MoodKey } from "./types";
+import { createStore } from "./store";
+
+export const VERDICTS = ["Not for me", "Fine", "Worth it", "Unforgettable"] as const;
+export type Verdict = 0 | 1 | 2 | 3;
+
+export type Entry = {
+  film: Film;
+  moods: MoodKey[];
+  directors: string[];
+  saved?: boolean;
+  watched?: boolean;
+  verdict?: Verdict;
+  rating?: "love" | "pass";
+  remind?: boolean;
+  at: number;
+};
+
+export type Meta = { moods?: MoodKey[]; directors?: string[] };
+
+const store = createStore<Record<string, Entry>>("rolling-now.library", {});
+
+function update(film: Film, meta: Meta, patch: Partial<Entry>) {
+  const state = store.get();
+  const cur = state[film.id];
+  const merged: Entry = {
+    ...cur,
+    film: cur?.film ?? film,
+    moods: meta.moods?.length ? meta.moods : (cur?.moods ?? []),
+    directors: meta.directors?.length ? meta.directors : (cur?.directors ?? []),
+    at: Date.now(),
+    ...patch,
+  };
+  const next = { ...state };
+  if (!merged.saved && !merged.watched && !merged.rating && !merged.remind) delete next[film.id];
+  else next[film.id] = merged;
+  store.set(next);
+}
+
+const cur = (film: Film) => store.get()[film.id];
+
+export const library = {
+  toggleSaved: (film: Film, meta: Meta = {}) => update(film, meta, { saved: !cur(film)?.saved }),
+  toggleRemind: (film: Film) => update(film, {}, { remind: !cur(film)?.remind }),
+  toggleWatched: (film: Film, meta: Meta = {}) =>
+    update(film, meta, cur(film)?.watched ? { watched: false, verdict: undefined } : { watched: true }),
+  // A verdict implies watched, and the two extremes also count as Loved / Not for me.
+  setVerdict: (film: Film, verdict: Verdict, meta: Meta = {}) =>
+    update(film, meta, { watched: true, verdict, rating: verdict === 3 ? "love" : verdict === 0 ? "pass" : undefined }),
+  setRating: (film: Film, rating: "love" | "pass", meta: Meta = {}) =>
+    update(film, meta, { rating: cur(film)?.rating === rating ? undefined : rating }),
+  reset: () => store.set({}),
+};
+
+export const useLibrary = store.use;

@@ -1,0 +1,111 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { ChartBar, GearSix, Television, User, UserCircle } from "@phosphor-icons/react";
+import { REGIONS } from "@/lib/types";
+import { useSettings } from "@/lib/settings";
+
+const items = [
+  { href: "/profile", label: "Profile", Icon: UserCircle },
+  { href: "/taste", label: "Taste profile", Icon: ChartBar },
+  { href: "/services", label: "My services", Icon: Television },
+  { href: "/settings", label: "Settings", Icon: GearSix },
+];
+
+export function Avatar({ name, size = 48 }: { name?: string; size?: number }) {
+  const initial = name?.trim()[0]?.toUpperCase();
+  return (
+    <span className="grid place-items-center rounded-full bg-white/15 text-white" style={{ width: size, height: size, fontSize: size * 0.42 }}>
+      {initial ?? <User size={size * 0.5} />}
+    </span>
+  );
+}
+
+export function ProfileMenu() {
+  const path = usePathname();
+  const reduce = useReducedMotion();
+  const { name, region, services } = useSettings();
+  const [openAt, setOpenAt] = useState<string | null>(null); // the page it was opened on, so navigating closes it
+  const open = openAt === path;
+  const setOpen = (v: boolean) => setOpenAt(v ? path : null);
+  const wrap = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: PointerEvent) => !wrap.current?.contains(e.target as Node) && setOpen(false);
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        trigger.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", down);
+    window.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", down);
+      window.removeEventListener("keydown", key);
+    };
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps -- setOpen only wraps a state setter
+
+  const here = ["/profile", "/settings", "/services"].some((p) => path.startsWith(p));
+  const country = REGIONS.find((r) => r.code === region)?.name ?? region;
+
+  return (
+    <div ref={wrap} className="pointer-events-auto relative justify-self-end">
+      <button
+        ref={trigger}
+        type="button"
+        aria-label="Account menu"
+        aria-expanded={open}
+        aria-haspopup="true"
+        onClick={() => setOpen(!open)}
+        className={`grid size-12 place-items-center rounded-full bg-black/40 ring-1 backdrop-blur-xl transition-colors hover:bg-black/60 ${open || here ? "ring-white/60" : "ring-white/10"}`}
+      >
+        <Avatar name={name} size={36} />
+      </button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={reduce ? false : { opacity: 0, y: -8, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.98 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            style={{ transformOrigin: "top right" }}
+            className="absolute right-0 top-full mt-3 w-[300px] rounded-3xl bg-black/75 p-2 ring-1 ring-white/15 backdrop-blur-2xl"
+          >
+            <Link href="/profile" className="mb-1 flex items-center gap-4 rounded-2xl p-3 transition-colors hover:bg-white/10">
+              <Avatar name={name} size={48} />
+              <span className="min-w-0">
+                <span className="block truncate text-base text-white">{name?.trim() || "Your profile"}</span>
+                <span className="block truncate text-sm font-light text-white/55">
+                  {country}
+                  {services.length ? ` · ${services.length} ${services.length === 1 ? "service" : "services"}` : ""}
+                </span>
+              </span>
+            </Link>
+            <div className="mx-3 my-1 h-px bg-white/10" />
+            <ul>
+              {items.slice(1).map(({ href, label, Icon }) => (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    aria-current={path.startsWith(href) ? "page" : undefined}
+                    className="flex items-center gap-4 rounded-2xl px-3 py-3 text-[15px] text-white/85 transition-colors hover:bg-white/10 hover:text-white aria-[current=page]:bg-white/10"
+                  >
+                    <Icon size={20} className="text-white/60" />
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

@@ -1,0 +1,73 @@
+export type MoodKey = "cozy" | "lively" | "romantic" | "thoughtful" | "tense" | "eerie";
+
+// TMDB genre ids per mood ("|" means any of). Real mood tags replace this later.
+export const MOODS: { key: MoodKey; label: string; genres: string }[] = [
+  { key: "cozy", label: "Cozy", genres: "10751|35" },
+  { key: "lively", label: "Lively", genres: "35|12|16" },
+  { key: "romantic", label: "Romantic", genres: "10749" },
+  { key: "thoughtful", label: "Thoughtful", genres: "18|878" },
+  { key: "tense", label: "Tense", genres: "53|80" },
+  { key: "eerie", label: "Eerie", genres: "27|9648" },
+];
+
+export type Film = {
+  id: string;
+  title: string;
+  year: number;
+  runtime?: number;
+  overview: string;
+  tagline: string;
+  poster: string | null;
+  backdrop: string | null;
+  thumb: string | null;
+  logo: string | null;
+  date?: string; // ISO release date, set for New / Coming soon
+};
+
+export type Home = {
+  source: "tmdb" | "sample";
+  picks: Film[];
+  trending: Film[];
+  moods: Record<MoodKey, Film[]>;
+};
+
+
+export type Credit = { id: string; name: string };
+export type Person = Credit & { role: string; photo?: string | null };
+
+export type NewFilms = { source: "tmdb" | "sample"; nowPlaying: Film[]; upcoming: Film[]; landed: Film[] };
+export type PersonDetail = {
+  id: string;
+  name: string;
+  photo: string | null;
+  known: string;
+  bio: string;
+  born?: string;
+  place?: string;
+  films: (Film & { job: string })[];
+  source: "tmdb" | "sample";
+};
+
+export type Provider = { id: number; name: string; logo: string | null };
+export type RegionAvailability = { link?: string; flatrate: Provider[]; free: Provider[]; ads: Provider[]; rent: Provider[]; buy: Provider[] };
+export const REGIONS = [
+  { code: "CA", name: "Canada" },
+  { code: "IN", name: "India" },
+  { code: "US", name: "United States" },
+  { code: "GB", name: "United Kingdom" },
+] as const;
+
+export type FilmDetail = Film & {
+  genres: string[];
+  directors: Credit[];
+  cast: Person[];
+  score?: number;
+  votes?: number;
+  certification?: string;
+  releaseDate?: string;
+  language?: string;
+  countries: string[];
+  moods: MoodKey[];
+  similar: Film[];
+  availability: Record<string, RegionAvailability>;
+};

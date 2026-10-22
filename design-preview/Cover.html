@@ -1,0 +1,40 @@
+<!-- @dsCard height=320 -->
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="tok.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&family=Schibsted+Grotesk:wght@400..900&display=swap">
+<style>
+  html,body{margin:0}
+  body{background:var(--ground)}
+  .cover{position:relative;width:960px;height:320px;overflow:hidden;background:var(--ground)}
+  svg{position:absolute;inset:0;width:960px;height:320px}
+  .film{fill:var(--ink)} .rose{fill:var(--mood-romantic)} .peri{fill:var(--mood-thoughtful)}
+  .sage{fill:var(--mood-cozy)} .gold{fill:var(--mood-lively)} .hole{fill:var(--ground)}
+  .blk{rx:var(--radius-md)} .sp{rx:var(--radius-sm)}
+  .text{position:absolute;left:48px;bottom:40px;width:440px}
+  h1{margin:0;font:500 96px/0.95 var(--font-display);letter-spacing:-0.02em;color:var(--ink)}
+  h1 span{display:block} h1 em{font-style:italic}
+  p{margin:16px 0 0;font:400 14px/20px var(--font-sans);color:var(--ink-muted)}
+</style></head>
+<body>
+<div class="cover">
+<svg viewBox="0 0 960 320" aria-hidden="true">
+  <!-- blocks: ink 200x352 film-strip slab (x560), mood-romantic 192x176, mood-thoughtful 96x144, mood-lively 88x144, mood-cozy 48x96 relief tile.
+       arrangement: one tall cream film-strip slab bleeding top and bottom, three satellites flush on its right, a small tile on its left, 16px gaps, small corners.
+       pattern: film sprocket holes, because the product is about choosing films and a strip is the most specific shape for it; two columns of ten holes at a 32px pitch cut out of the slab in the ground colour.
+       steps and radii: gaps space-4 (16), pitch space-6 (32), block corners radius-md (8), sprocket corners radius-sm (4). -->
+  <rect class="film blk" x="560" y="-16" width="200" height="352"/>
+  <g class="hole">
+    <rect class="sp" x="572" y="8"   width="16" height="20"/><rect class="sp" x="572" y="40"  width="16" height="20"/><rect class="sp" x="572" y="72"  width="16" height="20"/><rect class="sp" x="572" y="104" width="16" height="20"/><rect class="sp" x="572" y="136" width="16" height="20"/><rect class="sp" x="572" y="168" width="16" height="20"/><rect class="sp" x="572" y="200" width="16" height="20"/><rect class="sp" x="572" y="232" width="16" height="20"/><rect class="sp" x="572" y="264" width="16" height="20"/><rect class="sp" x="572" y="296" width="16" height="20"/>
+    <rect class="sp" x="732" y="8"   width="16" height="20"/><rect class="sp" x="732" y="40"  width="16" height="20"/><rect class="sp" x="732" y="72"  width="16" height="20"/><rect class="sp" x="732" y="104" width="16" height="20"/><rect class="sp" x="732" y="136" width="16" height="20"/><rect class="sp" x="732" y="168" width="16" height="20"/><rect class="sp" x="732" y="200" width="16" height="20"/><rect class="sp" x="732" y="232" width="16" height="20"/><rect class="sp" x="732" y="264" width="16" height="20"/><rect class="sp" x="732" y="296" width="16" height="20"/>
+  </g>
+  <rect class="rose blk" x="776" y="-16" width="200" height="192"/>
+  <rect class="peri blk" x="776" y="192" width="96" height="144"/>
+  <rect class="gold blk" x="888" y="192" width="88" height="144"/>
+  <rect class="sage blk" x="496" y="208" width="48" height="96"/>
+</svg>
+<div class="text">
+  <h1><span>Rolling</span><span><em>Now</em></span></h1>
+  <p>Find what to watch tonight.</p>
+</div>
+</div>
+</body></html>

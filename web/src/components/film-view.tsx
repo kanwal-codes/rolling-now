@@ -1,0 +1,407 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { motion, useReducedMotion } from "motion/react";
+import { ArrowLeft, Check, Heart, ListPlus, Plus, X } from "@phosphor-icons/react";
+import { MOODS, REGIONS, type Film, type FilmDetail, type Provider } from "@/lib/types";
+import { VERDICTS, library, useLibrary } from "@/lib/library";
+import { useEffect, useRef, useState } from "react";
+import { useSettings } from "@/lib/settings";
+import { PosterCard } from "./poster-card";
+import { useFilmOpener } from "./film-provider";
+import { ListPanel, VerdictPanel } from "./film-panels";
+import { ProviderLogo } from "./provider-tile";
+
+const ease = [0.16, 1, 0.3, 1] as const;
+
+const round =
+  "grid size-12 place-items-center rounded-full bg-white/10 text-white ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-white/20";
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section>
+      <h2 className="mb-6 text-3xl font-light tracking-tight">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function WhereToWatch({ detail }: { detail: FilmDetail }) {
+  const { region, services } = useSettings();
+  const a = detail.availability[region];
+  const groups: { label: string; list: Provider[] }[] = a
+    ? [
+        { label: "Stream", list: a.flatrate },
+        { label: "Free", list: [...a.free, ...a.ads.filter((p) => !a.free.some((f) => f.id === p.id))] },
+        { label: "Rent", list: a.rent },
+        { label: "Buy", list: a.buy },
+      ].filter((g) => g.list.length)
+    : [];
+  const mine = a ? [...a.flatrate, ...a.free, ...a.ads].filter((p) => services.includes(p.id)) : [];
+  const regionName = REGIONS.find((r) => r.code === region)?.name ?? region;
+
+  return (
+    <Section title="Where to watch">
+      {groups.length === 0 ? (
+        <p className="max-w-[48ch] text-lg font-light text-white/60">Not available to stream, rent or buy in {regionName} right now.</p>
+      ) : (
+        <>
+          {services.length > 0 && (
+            <p className="mb-8 text-xl font-light text-white/90">
+              {mine.length ? `On ${[...new Set(mine.map((p) => p.name))].join(" and ")}, in your services.` : "Not on any of your services."}
+            </p>
+          )}
+          <div className="flex flex-col gap-7">
+            {groups.map((g) => (
+              <div key={g.label} className="grid grid-cols-[72px_1fr] items-start gap-4">
+                <h3 className="pt-3 text-sm font-light text-white/50">{g.label}</h3>
+                <ul className="flex flex-wrap gap-3">
+                  {g.list.map((p) => (
+                    <li
+                      key={p.id}
+                      className={`flex items-center gap-3 rounded-2xl py-2 pl-2 pr-5 ring-1 ${services.includes(p.id) ? "bg-white/[0.12] ring-white/50" : "bg-white/[0.04] ring-white/10"}`}
+                    >
+                      <ProviderLogo p={p} size={40} />
+                      <span className="text-[15px] text-white/90">{p.name}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      <p className="mt-8 text-sm font-light text-white/45">
+        {regionName}.{" "}
+        <Link href="/services" className="underline decoration-white/25 underline-offset-4 hover:text-white">
+          Change country or services
+        </Link>
+        . Availability from JustWatch.
+      </p>
+    </Section>
+  );
+}
+
+function PersonLink({ id, name, go }: { id: string; name: string; go: (href: string) => void }) {
+  return (
+    <a href={`/person/${id}`} onClick={(e) => { e.preventDefault(); go(`/person/${id}`); }} className="underline decoration-white/25 underline-offset-4 transition-colors hover:decoration-white">
+      {name}
+    </a>
+  );
+}
+
+function Skeleton({ className }: { className: string }) {
+  return <div className={`animate-pulse rounded-md bg-white/[0.06] ${className}`} />;
+}
+
+export function FilmView({
+  film,
+  detail,
+  layoutId,
+  onBack,
+  isSample,
+}: {
+  film: Film;
+  detail: FilmDetail | null;
+  layoutId?: string;
+  onBack: () => void;
+  isSample?: boolean;
+}) {
+  const reduce = useReducedMotion();
+  const entry = useLibrary()[film.id];
+  const saved = !!entry?.saved;
+  const watched = !!entry?.watched;
+  const rating = entry?.rating ?? null;
+  const moods = detail?.moods ?? [];
+  const taste = { moods, directors: detail?.directors.map((d) => d.name) };
+  const { go } = useFilmOpener();
+  const [open, setOpen] = useState<"verdict" | "list" | null>(null);
+  const actions = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: PointerEvent) => !actions.current?.contains(e.target as Node) && setOpen(null);
+    const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopPropagation(), setOpen(null));
+    document.addEventListener("pointerdown", down);
+    window.addEventListener("keydown", key, true);
+    return () => {
+      document.removeEventListener("pointerdown", down);
+      window.removeEventListener("keydown", key, true);
+    };
+  }, [open]);
+
+  const runtime = detail?.runtime ?? film.runtime;
+  const meta = [film.year || null, runtime ? `${runtime} min` : null, detail?.certification, detail?.genres.slice(0, 3).join(", ")]
+    .filter(Boolean)
+    .join(" · ");
+  const heroSrc = film.backdrop ?? film.thumb;
+  const reveal = (delay: number) => ({
+    initial: reduce ? false : { opacity: 0, y: 22 },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: 0.8, ease, delay },
+  });
+
+  return (
+    <div className="relative">
+      {/* Ambient layer: the backdrop blurred, so the page below the header takes the film's colour. */}
+      {heroSrc && (
+        <motion.div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 1.2, delay: 0.3 }}
+        >
+          <Image src={heroSrc} alt="" fill sizes="25vw" className="scale-125 object-cover opacity-50 blur-[90px] saturate-150" />
+          <div className="absolute inset-0 bg-ground/45" />
+        </motion.div>
+      )}
+
+      <button
+        type="button"
+        onClick={onBack}
+        className="fixed left-10 top-6 z-30 flex items-center gap-2 rounded-full bg-black/40 py-3 pl-4 pr-5 text-[15px] text-white ring-1 ring-white/10 backdrop-blur-xl transition-colors hover:bg-black/60"
+      >
+        <ArrowLeft size={18} />
+        Back
+      </button>
+
+      <section className="relative z-10 h-[100dvh] min-h-[680px] overflow-hidden">
+        <motion.div
+          layoutId={layoutId}
+          style={{ borderRadius: 0 }}
+          transition={{ layout: { duration: 0.8, ease: [0.32, 0.72, 0, 1] } }}
+          className="absolute inset-0 overflow-hidden bg-surface"
+        >
+          <motion.div
+            className="absolute inset-0"
+            initial={{ scale: 1 }}
+            animate={{ scale: reduce ? 1 : 1.06 }}
+            transition={{ duration: 16, ease: "linear" }}
+          >
+            {heroSrc && <Image src={heroSrc} alt="" fill priority sizes="100vw" className="object-cover object-top" />}
+          </motion.div>
+        </motion.div>
+
+        <div className="absolute inset-0 bg-gradient-to-r from-ground/85 via-ground/25 to-transparent" />
+        {/* Progressive blur: the sharp image dissolves into its own blur at the bottom. */}
+        <div className="absolute inset-x-0 bottom-0 h-[55%] backdrop-blur-2xl [mask-image:linear-gradient(to_bottom,transparent,black_75%)]" />
+        <div className="absolute inset-x-0 bottom-0 h-[45%] bg-gradient-to-t from-ground/90 via-ground/40 to-transparent" />
+
+        <div className="absolute inset-x-0 bottom-0 mx-auto flex max-w-[1280px] items-end justify-between gap-16 px-10 pb-16 lg:px-16">
+          <div>
+          <motion.div {...reveal(0.35)}>
+            {detail?.logo ?? film.logo ? (
+              <Image
+                src={(detail?.logo ?? film.logo)!}
+                alt={film.title}
+                width={560}
+                height={220}
+                className="h-auto max-h-36 w-auto max-w-[480px] object-contain object-left"
+              />
+            ) : (
+              <h1 className="max-w-[16ch] text-balance text-6xl font-extralight leading-[1.02] tracking-tight lg:text-8xl">
+                {film.title}
+              </h1>
+            )}
+            <p className="mt-6 text-base font-light tabular-nums text-white/75">{meta}</p>
+            {(detail?.tagline ?? film.tagline) && (
+              <p className="mt-5 max-w-[42ch] text-xl font-light leading-relaxed text-white/90">{detail?.tagline ?? film.tagline}</p>
+            )}
+          </motion.div>
+          <motion.div {...reveal(0.5)} ref={actions} className="relative mt-9 flex items-center gap-3">
+            {open === "verdict" && <VerdictPanel film={film} entry={entry} meta={taste} onClose={() => setOpen(null)} />}
+            {open === "list" && <ListPanel film={film} />}
+            <button
+              type="button"
+              onClick={() => library.toggleSaved(film, taste)}
+              className="flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-[15px] font-medium text-black transition-transform active:scale-[0.98]"
+            >
+              {saved ? <Check size={18} weight="bold" /> : <Plus size={18} weight="bold" />}
+              {saved ? "On your watchlist" : "Add to watchlist"}
+            </button>
+            <button
+              type="button"
+              aria-label="Add to a list"
+              title="Add to a list"
+              aria-expanded={open === "list"}
+              onClick={() => setOpen(open === "list" ? null : "list")}
+              className={`${round} ${open === "list" ? "!bg-white !text-black" : ""}`}
+            >
+              <ListPlus size={20} />
+            </button>
+            <button
+              type="button"
+              aria-label="Watched"
+              title="Watched"
+              aria-pressed={watched}
+              aria-expanded={open === "verdict"}
+              onClick={() => {
+                if (!watched) library.toggleWatched(film, taste);
+                setOpen(open === "verdict" ? null : "verdict");
+              }}
+              className={`${round} ${watched ? "!bg-white !text-black" : ""}`}
+            >
+              <Check size={20} />
+            </button>
+            <button type="button" aria-label="Loved it" title="Loved it" aria-pressed={rating === "love"} onClick={() => library.setRating(film, "love", taste)} className={`${round} ${rating === "love" ? "!bg-white !text-black" : ""}`}>
+              <Heart size={20} weight={rating === "love" ? "fill" : "regular"} />
+            </button>
+            <button type="button" aria-label="Not for me" title="Not for me" aria-pressed={rating === "pass"} onClick={() => library.setRating(film, "pass", taste)} className={`${round} ${rating === "pass" ? "!bg-white !text-black" : ""}`}>
+              <X size={20} />
+            </button>
+            {entry?.verdict !== undefined && <span className="ml-2 text-[15px] font-light text-white/75">{VERDICTS[entry.verdict]}</span>}
+          </motion.div>
+          </div>
+
+          {detail && (
+            <motion.div {...reveal(0.65)} className="hidden w-[300px] shrink-0 lg:block">
+              {detail.score ? (
+                <div className="mb-8">
+                  <p className="text-6xl font-extralight tabular-nums">
+                    {detail.score}
+                    <span className="text-xl text-white/50">/10</span>
+                  </p>
+                  <p className="mt-1 text-sm font-light text-white/60">TMDB, {detail.votes?.toLocaleString("en-CA")} votes</p>
+                </div>
+              ) : null}
+              <dl className="grid grid-cols-[92px_1fr] gap-x-4 gap-y-3 text-[15px]">
+                {detail.directors.length > 0 && (
+                  <>
+                    <dt className="font-light text-white/50">Directed by</dt>
+                    <dd className="text-white/90">{detail.directors.map((d, i) => (<span key={d.id}>{i > 0 && ", "}<PersonLink id={d.id} name={d.name} go={go} /></span>))}</dd>
+                  </>
+                )}
+                {detail.cast.length > 0 && (
+                  <>
+                    <dt className="font-light text-white/50">Starring</dt>
+                    <dd className="text-white/90">{detail.cast.slice(0, 3).map((c, i) => (<span key={c.id}>{i > 0 && ", "}<PersonLink id={c.id} name={c.name} go={go} /></span>))}</dd>
+                  </>
+                )}
+              </dl>
+            </motion.div>
+          )}
+        </div>
+      </section>
+
+      <div className="relative z-10 mx-auto max-w-[1280px] px-10 pb-32 pt-12 lg:px-16">
+        <div className="grid gap-20 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-24">
+          <div className="flex flex-col gap-24">
+            <Section title="Story">
+              <p className="max-w-[62ch] text-xl font-light leading-[1.7] text-white/85">{film.overview}</p>
+            </Section>
+
+            {detail && <WhereToWatch detail={detail} />}
+
+            <Section title="Cast">
+              {detail ? (
+                <ul className="grid grid-cols-2 gap-x-10 gap-y-6 xl:grid-cols-3">
+                  {detail.cast.map((c) => (
+                    <li key={c.id + c.role}>
+                      <a href={`/person/${c.id}`} onClick={(e) => { e.preventDefault(); go(`/person/${c.id}`); }} className="group flex items-center gap-4">
+                        {c.photo && (
+                          <span className="relative size-12 shrink-0 overflow-hidden rounded-full bg-surface">
+                            <Image src={c.photo} alt="" fill sizes="48px" className="object-cover" />
+                          </span>
+                        )}
+                        <span className="min-w-0">
+                          <span className="block truncate text-base text-white/90 group-hover:underline group-hover:decoration-white/30 group-hover:underline-offset-4">{c.name}</span>
+                          <span className="block truncate text-sm font-light text-white/50">{c.role}</span>
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="grid grid-cols-2 gap-x-10 gap-y-6 xl:grid-cols-3">
+                  {Array.from({ length: 6 }, (_, i) => (
+                    <Skeleton key={i} className="h-11" />
+                  ))}
+                </div>
+              )}
+            </Section>
+
+            {detail && detail.moods.length > 0 && (
+              <Section title="How it feels">
+                <div className="flex flex-wrap gap-2">
+                  {detail.moods.map((m) => (
+                    <span key={m} className="rounded-full px-5 py-2.5 text-[15px] text-white/90 ring-1 ring-white/20">
+                      {MOODS.find((x) => x.key === m)?.label}
+                    </span>
+                  ))}
+                </div>
+                <p className="mt-4 text-sm font-light text-white/45">Mood tags are a best guess for now.</p>
+              </Section>
+            )}
+          </div>
+
+          <aside className="lg:sticky lg:top-12 lg:self-start">
+            <div className="relative mx-auto aspect-[2/3] w-full max-w-[320px] overflow-hidden rounded-[14px] bg-surface ring-1 ring-white/10">
+              {film.poster && <Image src={film.poster} alt={`${film.title} poster`} fill sizes="320px" className="object-cover object-top" />}
+            </div>
+
+            {detail ? (
+              <div className="mx-auto mt-10 max-w-[320px]">
+                <dl className="grid grid-cols-[100px_1fr] gap-x-4 gap-y-4 text-[15px]">
+                  {detail.language && (
+                    <>
+                      <dt className="font-light text-white/45">Language</dt>
+                      <dd className="text-white/90">{detail.language}</dd>
+                    </>
+                  )}
+                  {runtime ? (
+                    <>
+                      <dt className="font-light text-white/45">Runtime</dt>
+                      <dd className="tabular-nums text-white/90">{runtime} min</dd>
+                    </>
+                  ) : null}
+                  {detail.releaseDate && (
+                    <>
+                      <dt className="font-light text-white/45">Released</dt>
+                      <dd className="tabular-nums text-white/90">{detail.releaseDate}</dd>
+                    </>
+                  )}
+                  {detail.certification && (
+                    <>
+                      <dt className="font-light text-white/45">Rated</dt>
+                      <dd className="text-white/90">{detail.certification}</dd>
+                    </>
+                  )}
+                  {detail.countries.length > 0 && (
+                    <>
+                      <dt className="font-light text-white/45">Country</dt>
+                      <dd className="text-white/90">{detail.countries.join(", ")}</dd>
+                    </>
+                  )}
+                </dl>
+              </div>
+            ) : (
+              <div className="mx-auto mt-10 flex max-w-[320px] flex-col gap-4">
+                <Skeleton className="h-12 w-24" />
+                <Skeleton className="h-5" />
+                <Skeleton className="h-5" />
+                <Skeleton className="h-5" />
+              </div>
+            )}
+          </aside>
+        </div>
+
+        {detail && detail.similar.length > 0 && (
+          <section className="mt-28">
+            <h2 className="mb-6 text-3xl font-light tracking-tight">More like this</h2>
+            <div className="no-scrollbar -mx-2 flex gap-5 overflow-x-auto px-2 pb-4 pt-2">
+              {detail.similar.map((f) => (
+                <PosterCard key={f.id} film={f} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        <p className="mt-24 text-sm font-light text-white/40">
+          {isSample ? "Sample data from public-domain films." : "Movie data from TMDB. This product is not endorsed or certified by TMDB."}
+        </p>
+      </div>
+    </div>
+  );
+}
