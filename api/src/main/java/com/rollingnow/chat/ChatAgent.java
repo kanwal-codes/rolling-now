@@ -26,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -66,6 +67,9 @@ public class ChatAgent {
 		void criteria(Criteria criteria);
 
 		void suggestions(List<String> chips);
+
+		/** Take back the text written so far: the model said something before a lookup, and only what it says after the results is the answer. */
+		void retract();
 	}
 
 	private record Shown(Views.Film film, List<String> reasons, List<String> moods, List<String> streamingOn, boolean mine, boolean saved) {
@@ -114,10 +118,11 @@ public class ChatAgent {
 		return claude != null && claude.configured();
 	}
 
-	public void run(Request req, Sink sink) {
-		var me = people.build(req.person());
+	/** {@code user} is the signed-in person, or null for a visitor (then what the browser sent about them is used). */
+	public void run(Request req, UUID user, Sink sink) {
+		var me = user != null ? people.forUser(user) : people.build(req.person());
 		var exclude = new HashSet<Integer>(req.excludeIds() == null ? List.of() : req.excludeIds().stream().limit(300).toList());
-		var run = new Run(me, exclude, sink);
+		var run = new Run(me, exclude, sink, user);
 
 		var messages = new ArrayList<MessageParam>();
 		for (var t : history(req.messages())) {
@@ -127,6 +132,7 @@ public class ChatAgent {
 
 		boolean spoke = false;
 		for (int round = 0; round < MAX_ROUNDS; round++) {
+			boolean spokeBefore = spoke;
 			if (spoke && round > 0) {
 				sink.text("\n\n"); // a new paragraph for whatever the model says after it has looked something up
 			}
@@ -153,6 +159,10 @@ public class ChatAgent {
 				break;
 			}
 
+			if (said[0] && uses.stream().anyMatch(u -> !"show_movies".equals(u.name()) && !"suggest_replies".equals(u.name()))) {
+				sink.retract(); // narration before a lookup is not the answer
+				spoke = spokeBefore;
+			}
 			var results = new ArrayList<ContentBlockParam>();
 			boolean terminal = true;
 			for (var use : uses) {
@@ -218,7 +228,7 @@ public class ChatAgent {
 			if (!me.passed().isEmpty()) sb.append("- Films they said were not for them: ").append(String.join("; ", me.passed())).append(".\n");
 		}
 		else {
-			sb.append("- No taste data yet (they have rated or saved fewer than two films), so do not claim to know their taste.\n");
+			sb.append("- You do not know their taste yet. Do not mention that, and do not say you lack data: just offer strong, varied picks and ask what mood they are in.\n");
 		}
 		sb.append("- They have ").append(me.seen().size()).append(" films marked watched or passed (never shown again) and ").append(me.saved().size()).append(" on their watchlist.\n");
 		return sb.toString();
@@ -297,7 +307,10 @@ public class ChatAgent {
 		Criteria lastCriteria;
 		boolean cards;
 
-		Run(PersonContext me, Set<Integer> exclude, Sink sink) {
+		final UUID user;
+
+		Run(PersonContext me, Set<Integer> exclude, Sink sink, UUID user) {
+			this.user = user;
 			this.me = me;
 			this.exclude = exclude;
 			this.sink = sink;
@@ -504,7 +517,7 @@ public class ChatAgent {
 				sink.cards(list);
 			}
 			try {
-				db.sql("insert into chat_log (message, criteria, result_ids) values (:m, cast(:c as jsonb), cast(:r as int[]))").param("m", history.get(history.size() - 1).text())
+				db.sql("insert into chat_log (user_id, message, criteria, result_ids) values (:u, :m, cast(:c as jsonb), cast(:r as int[]))").param("u", user).param("m", history.get(history.size() - 1).text())
 						.param("c", JSON.writeValueAsString(lastCriteria == null ? Criteria.empty() : lastCriteria))
 						.param("r", lastSearch.stream().map(String::valueOf).collect(Collectors.joining(",", "{", "}"))).update();
 			}

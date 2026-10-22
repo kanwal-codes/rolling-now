@@ -12,3 +12,6 @@ node_modules/
 # generated screenshots from design checks (large)
 design-preview/png/
 .vercel
+
+# the shared catalogue dump (about 77 MB); share it outside git
+/data/

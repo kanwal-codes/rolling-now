@@ -11,6 +11,8 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -40,7 +42,7 @@ class ChatController {
 	 * suggestions (next things to say), error (a message to show), done. A request the agent cannot serve is answered 503 so the client can use /api/chat instead.
 	 */
 	@PostMapping(path = "/chat/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-	SseEmitter stream(@RequestBody ChatAgent.Request body, HttpServletRequest http) {
+	SseEmitter stream(@RequestBody ChatAgent.Request body, @AuthenticationPrincipal Jwt jwt, HttpServletRequest http) {
 		var messages = body.messages();
 		if (messages == null || messages.isEmpty() || messages.get(messages.size() - 1) == null || messages.get(messages.size() - 1).text() == null
 				|| messages.get(messages.size() - 1).text().isBlank() || messages.get(messages.size() - 1).text().length() > 400) {
@@ -50,10 +52,20 @@ class ChatController {
 			throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Chat is not configured");
 		}
 		limits.check(client(http));
+		java.util.UUID user = null; // signed in: the guide reads their saved library and taste from the database
+		if (jwt != null) {
+			try {
+				user = java.util.UUID.fromString(jwt.getSubject());
+			}
+			catch (IllegalArgumentException ignored) {
+				// not one of our tokens: treat as a visitor
+			}
+		}
+		final var who = user;
 		var emitter = new SseEmitter(120_000L);
 		Thread.startVirtualThread(() -> {
 			try {
-				agent.run(body, new ChatAgent.Sink() {
+				agent.run(body, who, new ChatAgent.Sink() {
 					public void text(String delta) {
 						send(emitter, "text", Map.of("delta", delta));
 					}
@@ -68,6 +80,10 @@ class ChatController {
 
 					public void suggestions(List<String> chips) {
 						send(emitter, "suggestions", chips);
+					}
+
+					public void retract() {
+						send(emitter, "retract", Map.of());
 					}
 				});
 				send(emitter, "done", Map.of());

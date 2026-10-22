@@ -13,7 +13,7 @@ Written 2026-10-22, after M0 and M1 and during M2. Today the catalogue is real (
 
 ## Gaps by area
 
-**1. Accounts and identity** (not started). Sign up and sign in (Clerk, per the spec), profile (name, avatar, country, languages), sign out, delete account, export my data. First sign-in must merge what is already in the browser, so nobody loses a watchlist. Chat, search and film pages stay usable signed out.
+**1. Accounts and identity** (not started). Sign up and sign in (own email and password accounts), profile (name, avatar, country, languages), sign out, delete account, export my data. First sign-in must merge what is already in the browser, so nobody loses a watchlist. Chat, search and film pages stay usable signed out.
 
 **2. Server-side user data** (tables `app_user`, `interaction`, `user_taste` exist; the rest does not). Needs: watch status per title, verdict and rating, watchlist, named lists and their items, reminders, services and country, language preferences. Everything keyed by (media type, TMDB id) so series fit later without rework.
 
@@ -44,7 +44,7 @@ Written 2026-10-22, after M0 and M1 and during M2. Today the catalogue is real (
 1. **Finish M2** (running): tags and embeddings for all films, similar films, vibe search.
 2. **M3 chat.** Independent of accounts, the headline feature, and needs only the keys already added.
 3. **Deploy the backend** (Neon, Fly or Railway, Vercel env vars) so the public site runs on the real catalogue and chat, and so accounts have somewhere to live.
-4. **M4 accounts and server-side user data**, including the localStorage merge and the feedback buttons everywhere. Needs a Clerk application (free tier) and its keys.
+4. **M4 accounts and server-side user data**, including the localStorage merge and the feedback buttons everywhere. Own accounts: needs only `AUTH_SECRET` in the api.
 5. **M5 personalisation and feed**, onboarding v2 feeding the taste profile, taste editor, "why this".
 6. **M6 series and episode tracking**, with notifications built on the same jobs.
 7. **Polish and launch:** mobile, accessibility, evaluation, legal pages, monitoring.
@@ -54,5 +54,5 @@ Why this order: everything personal depends on accounts, accounts need a hosted 
 ## Decisions needed
 
 - **Series in v1?** Recommended: yes, but after movies are personalised (step 6), and design the user tables for it now.
-- **Auth provider:** Clerk (spec default, a Vercel Marketplace integration) versus building email sign-in ourselves. Recommended: Clerk.
+- **Auth provider:** decided: our own email and password accounts in Postgres. Still to add: email verification and password reset (need an email service).
 - **Hosting for the API:** Fly.io or Railway (both fine; Fly has an always-on option), Neon for Postgres.

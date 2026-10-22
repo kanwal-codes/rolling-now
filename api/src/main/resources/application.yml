@@ -1,4 +1,7 @@
 spring:
+  web:
+    error:
+      include-message: always   # our own ResponseStatusException messages ("Wrong email or password", chat limits) reach the web app
   application:
     name: api
   datasource:
@@ -44,5 +47,4 @@ rollingnow:
       model: text-embedding-3-small
       base-url: https://api.openai.com/v1
   auth:
-    jwk-set-uri: ${CLERK_JWKS_URL:}   # Clerk: https://<your-frontend-api>/.well-known/jwks.json. Empty means no sign-in is accepted.
-    issuer: ${CLERK_ISSUER:}
+    secret: ${AUTH_SECRET:}   # signs login tokens; at least 32 random characters. Empty means sign-up and sign-in are off.

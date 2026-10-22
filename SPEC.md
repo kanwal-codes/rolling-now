@@ -12,7 +12,7 @@ Status: draft 2 · 2026-10-22 · web prototype built on sample data; backend (M0
 | Catalogue | ~20k movies, original language `hi` + `en`, popularity/vote-count filtered. |
 | AI | Claude API (intent, tagging, explanations) + OpenAI `text-embedding-3-small` (1536-dim) → pgvector. |
 | Stack | Next.js (App Router, TS, Tailwind) · Spring Boot 4.1 (Java 25 LTS) modular monolith · Postgres + pgvector + pg_trgm · Flyway. |
-| Auth | Clerk (JWT) → Spring Security resource server. Chat/search/detail work signed-out. |
+| Auth | Our own: email and password in Postgres (bcrypt), login token signed by the api (HS256) and held in an HTTP-only cookie by the web app. Spring Security resource server. Chat/search/detail work signed-out. |
 | Hosting | Vercel (web) · Fly.io or Railway (api, Docker) · Neon (Postgres with pgvector). |
 | Not in v1 | Redis, microservices, group sessions, Wikidata, native mobile app, reviews and other social features. Desktop web is built first; responsive and mobile layouts come after M4. |
 
@@ -94,7 +94,7 @@ create index on movie_embedding using hnsw (embedding vector_cosine_ops);
 
 create table app_user (
   id uuid primary key default gen_random_uuid(),
-  clerk_id text unique not null,
+  email text, password_hash text,              -- accounts are ours (V5 replaced the old external id)
   languages text[] not null default '{}',   -- from onboarding
   created_at timestamptz not null default now()
 );
@@ -363,7 +363,7 @@ Chat rate limit: 20 messages/day anonymous (per IP), 60/day signed in, via in-me
 | M1 | TMDb ingest ~20k, search API, `/search`, `/movie/[id]` | structured filters work reliably; attribution in the footer |
 | M2 | Enrichment + embeddings (pilot 100 → full) | tag accuracy ≥80% on the hand-check; vector search returns sensible neighbours |
 | M3 | Chat: intent, retrieval, ranking, explanations, refine | ≥70% good on golden queries; scoring unit tests green |
-| M4 | Clerk, feedback chips, watchlist, profile page, taste updates | feedback visibly changes later results; reset/delete work |
+| M4 | Accounts (email and password), feedback chips, watchlist, profile page, taste updates | feedback visibly changes later results; reset/delete work |
 | M5 | Onboarding + feed with all sections | persona lift test passes; feed p95 < 500 ms |
 | M6 | Eval harness polish, rate limits, deploy, README with demo | public URL; limits and spend caps set |
 
@@ -397,7 +397,7 @@ Supersedes the earlier "colour grade" system. The reference is the Google TV hom
 | M1 ingest, search API, `/search`, film page | Built and tested against recorded-shape fixtures (19 tests): TMDB client with throttle and retry, ingest jobs (catalogue, new releases, providers), read API (home, film, search, new, person, providers), web switch via `API_URL` with fallback. Verified live 2026-10-22: `npm run check:tmdb` passes (9 of 9 endpoints) and a dev-sized ingest stored 1,940 films (en and hi, 2005 onward) with 8k people, 47k provider offers and 8.7k release dates; the web app ran end to end on it. Full ~20k ingest still to do. |
 | M2 enrichment and embeddings | Done 2026-10-22. Pilot: Claude Haiku 5.5 vs Cerebras gpt-oss-120b on 100 stratified films; 30 hand-checked, Haiku about 25 right and 5 partly right, none wrong; Cerebras over-tagged and was overconfident on thin overviews. All 11,056 films with an overview are tagged and all 11,061 films are embedded (text-embedding-3-small, no title in the embedded text). Vibe search returns sensible neighbours. |
 | M3 chat | Built 2026-10-22: Claude intent to structured criteria, hard-filter retrieval with vector candidates, pure ranker with MMR and diversity caps, grounded explanations with template fallback, daily limits, Cerebras fallback when Claude is unavailable. Golden set of 30 questions: 29 satisfy every hard constraint, about 27 judged good on a hand read (bar: 70%). Re-run with Claude Haiku 5.5 as the primary model after credit was restored: 29 of 30 hard-constraint pass again, richer criteria and more specific explanations, about 4.7 s per answer (Cerebras fallback: about 1.1 s). Ask page wired to it; the keyword engine remains as the offline fallback. |
-| M4 accounts, feedback, profile | Backend built 2026-10-22: JWT resource server (Clerk-compatible; set `CLERK_JWKS_URL`), `/api/me` profile and settings, library (save, watched, verdict, rating, reminder), lists, first-sign-in import of browser data, export, reset taste, delete account, interaction events recorded on every change. 16 tests. Web wired 2026-10-22: Clerk sign-in and sign-up pages, local-first sync (library, lists, settings and profile diff-pushed through server actions with the user's token; first sign-in imports the browser's data; sign-out clears the device only). Verified end to end against a real Clerk test user. Without Clerk keys the app stays browser-only. |
+| M4 accounts, feedback, profile | Backend built 2026-10-22: JWT resource server (own accounts; set `AUTH_SECRET`), `/api/me` profile and settings, library (save, watched, verdict, rating, reminder), lists, first-sign-in import of browser data, export, reset taste, delete account, interaction events recorded on every change. 16 tests. Web wired 2026-10-22: sign-in and sign-up pages (own accounts since V5), local-first sync (library, lists, settings and profile diff-pushed through server actions with the user's token; first sign-in imports the browser's data; sign-out clears the device only). Verified end to end with a real sign-up. Without `API_URL` the app stays browser-only. |
 | M5 onboarding and feed | Backend built 2026-10-22: taste model (affinity and confidence per language, genre, mood, decade, director, with shrinkage, decay and a taste vector), stored per user on every reaction; feed with Picked for you, Because you loved X, More of a genre, New for you, Hidden gems, Something different, then editorial sections; unlocks at 5 positive signals; watched and passed films never shown; taste summary with mute and unmute. 25 tests. Web: signed-in Discover shows personalised rows (`ForYou`) from `/api/me/feed`, refreshed after each reaction; below 5 positive signals it shows a nudge. Still to do: onboarding that feeds the taste model (languages, moods) and a taste editor for mute. |
 | M6 eval, limits, deploy | Not started. |
 

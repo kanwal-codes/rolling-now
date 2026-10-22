@@ -46,10 +46,19 @@ public class UserService {
 		this.taste = taste;
 	}
 
-	/** The user for a token subject, created on first sight. */
-	public UUID ensureUser(String subject) {
-		return db.sql("insert into app_user (clerk_id) values (:s) on conflict (clerk_id) do update set clerk_id = excluded.clerk_id returning id").param("s", subject)
-				.query(UUID.class).single();
+	/** The user a token names. A token for an account that has since been deleted is refused. */
+	public UUID requireUser(String subject) {
+		UUID id;
+		try {
+			id = UUID.fromString(subject);
+		}
+		catch (IllegalArgumentException e) {
+			throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED, "Sign in again.");
+		}
+		if (db.sql("select count(*) from app_user where id = :u").param("u", id).query(Integer.class).single() == 0) {
+			throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED, "Sign in again.");
+		}
+		return id;
 	}
 
 	// ---- profile

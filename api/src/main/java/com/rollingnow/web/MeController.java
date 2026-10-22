@@ -30,17 +30,26 @@ import org.springframework.web.server.ResponseStatusException;
 class MeController {
 
 	private final UserService users;
+	private final com.rollingnow.user.AuthService auth;
 	private final FeedService feed;
 	private final TasteService taste;
 
-	MeController(UserService users, FeedService feed, TasteService taste) {
+	MeController(UserService users, com.rollingnow.user.AuthService auth, FeedService feed, TasteService taste) {
 		this.users = users;
+		this.auth = auth;
 		this.feed = feed;
 		this.taste = taste;
 	}
 
 	private UUID me(Jwt jwt) {
-		return users.ensureUser(jwt.getSubject());
+		return users.requireUser(jwt.getSubject());
+	}
+
+	/** Who the token belongs to: how the web app knows someone is signed in, and shows their name. */
+	@GetMapping("/session")
+	Map<String, Object> session(@AuthenticationPrincipal Jwt jwt) {
+		var account = auth.find(me(jwt)).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sign in again."));
+		return AuthController.user(account);
 	}
 
 	@GetMapping

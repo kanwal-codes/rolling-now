@@ -1,6 +1,7 @@
 package com.rollingnow.chat;
 
 import com.rollingnow.personalize.TasteModel;
+import com.rollingnow.personalize.TasteService;
 import com.rollingnow.personalize.TasteModel.Signal;
 import com.rollingnow.personalize.TasteStore;
 import java.util.ArrayList;
@@ -9,6 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -19,11 +21,28 @@ public class PersonContexts {
 	private static final int MAX_REACTIONS = 600;
 
 	private final TasteStore store;
+	private final TasteService tasteService;
 	private final JdbcClient db;
 
-	public PersonContexts(TasteStore store, JdbcClient db) {
+	public PersonContexts(TasteStore store, TasteService tasteService, JdbcClient db) {
 		this.store = store;
+		this.tasteService = tasteService;
 		this.db = db;
+	}
+
+	/**
+	 * A signed-in person, from what the database holds about them rather than what the browser says: everything they saved, watched and rated on any device,
+	 * their country and services, and their taste with the preferences they muted left out.
+	 */
+	public PersonContext forUser(UUID user) {
+		var library = db.sql("select tmdb_id, saved, watched, verdict, rating, (extract(epoch from updated_at) * 1000)::bigint as at from user_title where user_id = :u and media_type = 'movie'")
+				.param("u", user).query((rs, i) -> new Person.Reaction(rs.getInt(1), rs.getBoolean(2), rs.getBoolean(3), (Integer) rs.getObject(4), rs.getString(5), rs.getLong(6))).list();
+		var region = db.sql("select region from app_user where id = :u").param("u", user).query(String.class).optional().orElse("CA");
+		var languages = db.sql("select unnest(languages) from app_user where id = :u").param("u", user).query(String.class).list();
+		var services = db.sql("select provider_id from user_service where user_id = :u").param("u", user).query(Integer.class).list();
+		var base = build(new Person(region, languages, services, library));
+		var taste = base.taste() == null ? null : tasteService.compute(user);
+		return new PersonContext(base.region(), base.languages(), base.services(), taste, base.seen(), base.saved(), base.loved(), base.passed(), base.reactions());
 	}
 
 	public PersonContext build(Person p) {

@@ -11,6 +11,7 @@ export type Handlers = {
   onCards: (cards: AgentCard[]) => void;
   onCriteria: (c: Criteria) => void;
   onSuggestions: (chips: string[]) => void;
+  onRetract: () => void; // the text so far was only narration before a lookup
   onError: (message: string) => void;
 };
 
@@ -63,6 +64,7 @@ export async function streamAsk(body: unknown, h: Handlers, signal?: AbortSignal
     else if (event === "cards") h.onCards(d);
     else if (event === "criteria") h.onCriteria(d);
     else if (event === "suggestions") h.onSuggestions(d);
+    else if (event === "retract") h.onRetract();
     else if (event === "error") h.onError(d.message);
   };
   try {

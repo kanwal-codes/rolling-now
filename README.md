@@ -52,17 +52,17 @@ Tagging uses Claude Haiku 5.5 (about 1,500 input tokens and 140 output tokens pe
 
 `POST /api/chat` with `{message, criteria?, excludeIds?}` returns `{criteria, reply, results[{film, reasons, explanation, moods}], clarification, notes}`. Claude turns the message into structured criteria; the catalogue and plain ranking code choose the films; Claude only phrases one sentence per film from the supplied facts, with a template fallback. `POST /api/chat/search` re-runs edited criteria without the model parsing anything.
 
-`POST /api/chat/stream` is the conversational guide the Ask page uses. Body: `{messages: [{role, text}], person: {region, languages, services, library: [{id, saved, watched, verdict, rating, at}]}, excludeIds}`. It streams server-sent events: `text` (pieces of the reply), `cards` (films with a one-sentence reason for this person, plus where they stream), `criteria` (what was searched), `suggestions` (next things to say), `error`, `done`. Claude Haiku decides each turn whether to chat, answer a question about a film, ask, or search, through four tools (`search_movies`, `movie_details`, `show_movies`, `suggest_replies`); every film it names comes from the catalogue, ranked by the same plain code as `/api/chat` with a taste term built from `person.library` (watched and rated films are never offered again). The web app reaches it through `web/src/app/api/ask/route.ts`; if the api or the key is missing it falls back to `/api/chat`, then to the offline keyword engine. Daily limits per client and in total are in `application.yml` (`rollingnow.chat`). `GET /api/movies/vibe?q=` returns the films nearest to a free-text feeling.
+`POST /api/chat/stream` is the conversational guide the Ask page uses. Body: `{messages: [{role, text}], person: {region, languages, services, library: [{id, saved, watched, verdict, rating, at}]}, excludeIds}`. It streams server-sent events: `text` (pieces of the reply), `cards` (films with a one-sentence reason for this person, plus where they stream), `criteria` (what was searched), `suggestions` (next things to say), `error`, `done`. Claude Haiku decides each turn whether to chat, answer a question about a film, ask, or search, through four tools (`search_movies`, `movie_details`, `show_movies`, `suggest_replies`); every film it names comes from the catalogue, ranked by the same plain code as `/api/chat` with a taste term built from `person.library` (watched and rated films are never offered again). When the request carries a login token, the guide uses what the database holds about that person (everything they saved, watched and rated on any device, their country and services, their taste with muted preferences left out) instead of what the browser sent, so recommendations follow the account across devices. The web app reaches it through `web/src/app/api/ask/route.ts` (which forwards the cookie's token); if the api or the key is missing it falls back to `/api/chat`, then to the offline keyword engine. Daily limits per client and in total are in `application.yml` (`rollingnow.chat`). `GET /api/movies/vibe?q=` returns the films nearest to a free-text feeling.
 
-### Sign-in (Clerk)
+### Accounts
 
-The web app uses Clerk (`@clerk/nextjs`) when `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` are in `web/.env.local`; without them there is no sign-in and everything stays in the browser. With keys, the account menu shows Sign in and Sign out and `/sign-in`, `/sign-up` pages work. Point the api at the same Clerk instance with `CLERK_JWKS_URL=https://<frontend-api>/.well-known/jwks.json` (the host is the base64 part of the publishable key).
+Accounts are ours: email and password, stored in the api's Postgres (`app_user`, passwords only as bcrypt hashes). The api signs a login token (HS256, 30 days) with `AUTH_SECRET` (32+ random characters; set it in the api's environment, and without it sign-up and sign-in answer 503). The web app has `/sign-in` and `/sign-up`, keeps the token in an HTTP-only cookie (`rn_session`) and forwards it to the api from the server; the browser never sees it. Accounts need `API_URL`; without it everything stays in the browser. `POST /api/auth/register` and `POST /api/auth/login` take `{email, password, name?}` and answer `{token, user}`; guessing is limited to 8 wrong passwords per address and email per 15 minutes. There is no email verification or password reset yet (both need an email service).
 
 ### Accounts (needs sign-in configured)
 
 When signed in, the web app keeps the browser library, lists and settings in sync with the api (local-first: changes apply instantly and are pushed in the background). Signing out clears the device only.
 
-`/api/me/**` requires a bearer token from Clerk. Set `CLERK_JWKS_URL` (and optionally `CLERK_ISSUER`); without it every `/api/me` call answers 401. Endpoints: `GET/PATCH /api/me` (profile, country, languages, services, settings), `GET /api/me/library`, `PUT /api/me/titles/movie/{id}` (partial update of saved, watched, verdict, rating, remind), lists under `/api/me/lists`, `POST /api/me/import` (merge what the browser had; never overwrites), `GET /api/me/export`, `POST /api/me/reset-taste`, `DELETE /api/me`. Every request is scoped to the token's user.
+`/api/me/**` requires the bearer token from sign-in (without `AUTH_SECRET` every `/api/me` call answers 401). `GET /api/me/session` says who the token belongs to. Endpoints: `GET/PATCH /api/me` (profile, country, languages, services, settings), `GET /api/me/library`, `PUT /api/me/titles/movie/{id}` (partial update of saved, watched, verdict, rating, remind), lists under `/api/me/lists`, `POST /api/me/import` (merge what the browser had; never overwrites), `GET /api/me/export`, `POST /api/me/reset-taste`, `DELETE /api/me`. Every request is scoped to the token's user.
 
 ### Personalisation
 
@@ -73,6 +73,21 @@ When signed in, the web app keeps the browser library, lists and settings in syn
 `GET /api/home`, `/api/movies/{id}`, `/api/movies/search?q&mood&runtimeMax&decade&sort&region&providers`, `/api/new?region&providers`, `/api/people/{id}`, `/api/providers?region`. The JSON mirrors `web/src/lib/types.ts`.
 
 To make the web app use it, set `API_URL=http://localhost:8080` in `web/.env.local`. If the api is down or has no data for a request, the web app falls back to TMDB directly or the sample films.
+
+## Shared database (for the team)
+
+The films, their AI tags and their vectors (`movie_embedding`, pgvector) are a Postgres database, not files in git. For a team, keep one hosted Postgres with pgvector (Neon works on the free plan) and have everyone point the api at it:
+
+```
+# api/.env.shared  (git-ignored; get the values from whoever created the database, never commit them)
+DATABASE_URL=jdbc:postgresql://<host>/<db>?sslmode=require
+DATABASE_USER=<user>
+DATABASE_PASSWORD=<password>
+```
+
+Run the api against it with `set -a; . web/.env.local; . api/.env.shared; set +a; java -jar api/target/api-0.0.1-SNAPSHOT.jar`.
+
+One person loads it once into an empty database: put the shared `data/catalogue.dump` (about 77 MB, films, tags and vectors, no user data; kept out of git, share it by link) in `data/`, then run `api/dev/restore-db.sh`. Flyway then sees the migrations as already applied. Do experiments (re-tagging, re-embedding, schema changes) on your own local Docker database, not on the shared one.
 
 ## Run the web app
 

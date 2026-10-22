@@ -164,6 +164,7 @@ export function AskView() {
         },
         onCriteria: setCriteria,
         onSuggestions: setChips,
+        onRetract: () => say(() => ""),
         onError: (e) => say((t) => (t ? `${t}\n\n${e}` : e)),
       },
       ctl.signal,
