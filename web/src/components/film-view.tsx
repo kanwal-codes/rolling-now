@@ -185,7 +185,7 @@ function WatchLine({ detail }: { detail: FilmDetail }) {
 }
 
 /** The second screen: how it feels on the left, who is in it on the right. Everything here also appears further down the page. */
-function MoreScene({ detail }: { detail: FilmDetail }) {
+function MoreScene({ film, detail }: { film: Film; detail: FilmDetail }) {
   const { go } = useFilmOpener();
   const v = detail.vibe;
   const moods = v && v.moods.length > 0 ? v.moods.map(label) : detail.moods.map((m) => MOODS.find((x) => x.key === m)?.label ?? m);
@@ -202,19 +202,25 @@ function MoreScene({ detail }: { detail: FilmDetail }) {
   return (
     <div className="flex w-full items-center justify-between gap-16">
       <div className="max-w-[560px]">
+        {film.overview && (
+          <div className="mb-12">
+            <p className={kicker}>The story</p>
+            <p className={`font-light text-white/90 ${film.overview.length > 420 ? "text-lg leading-[1.65]" : "text-xl leading-[1.6]"}`}>{film.overview}</p>
+          </div>
+        )}
         <p className={kicker}>How it feels</p>
-        {v?.summary && <p className="text-4xl font-extralight leading-[1.2] tracking-tight">{v.summary}</p>}
+        {v?.summary && <p className="text-2xl font-extralight leading-[1.3] tracking-tight">{v.summary}</p>}
         {moods.length > 0 && (
-          <div className="mt-8 flex flex-wrap gap-2">
+          <div className="mt-6 flex flex-wrap gap-2">
             {moods.map((m) => (
-              <span key={m} className="rounded-full bg-black/20 px-5 py-2.5 text-[15px] text-white/90 ring-1 ring-white/25 backdrop-blur-md">
+              <span key={m} className="rounded-full bg-black/20 px-4 py-2 text-sm text-white/90 ring-1 ring-white/25 backdrop-blur-md">
                 {m}
               </span>
             ))}
           </div>
         )}
-        {facts.length > 0 && <p className="mt-6 text-[15px] font-light text-white/65">{facts.join(" · ")}</p>}
-        <p className="mt-5 text-sm font-light text-white/45">{v ? "Tags are written by AI from the film's description and can be wrong." : "Mood tags are a best guess for now."}</p>
+        {facts.length > 0 && <p className="mt-5 text-sm font-light text-white/65">{facts.join(" · ")}</p>}
+        <p className="mt-4 text-xs font-light text-white/45">{v ? "Tags are written by AI from the film's description and can be wrong." : "Mood tags are a best guess for now."}</p>
       </div>
       {detail.cast.length > 0 && (
         <div className="w-[380px] shrink-0">
@@ -481,7 +487,7 @@ export function FilmView({
                     transition={{ duration: reduce ? 0 : 0.45, ease }}
                     className="pointer-events-auto w-full"
                   >
-                    <MoreScene detail={detail} />
+                    <MoreScene film={film} detail={detail} />
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -506,9 +512,11 @@ export function FilmView({
       <div className="relative z-10 mx-auto max-w-[1280px] px-10 pb-32 pt-12 lg:px-16">
         <div className="grid gap-20 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-24">
           <div className="flex flex-col gap-24">
+            {!(staged && film.overview) && (
             <Section title="Story">
               <p className="max-w-[62ch] text-xl font-light leading-[1.7] text-white/85">{film.overview}</p>
             </Section>
+            )}
 
             {/* On wide screens the pinned screens already show streaming, the feel and the main cast, so only what they leave out appears here. */}
             {detail && (staged ? <WhereToWatch detail={detail} kinds={["Rent", "Buy"]} /> : <WhereToWatch detail={detail} />)}
