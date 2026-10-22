@@ -1,4 +1,5 @@
 import { cacheLife } from "next/cache";
+import { api } from "./api";
 import { SAMPLE_PROVIDERS } from "./sample";
 import type { Provider } from "./types";
 
@@ -6,6 +7,9 @@ import type { Provider } from "./types";
 export async function getProviders(region: string): Promise<Provider[]> {
   "use cache";
   cacheLife("days");
+  const fromApi = await api<Provider[]>(`/api/providers?region=${encodeURIComponent(region)}`);
+  if (fromApi?.length) return fromApi;
+
   if (!process.env.TMDB_READ_TOKEN) return SAMPLE_PROVIDERS;
   try {
     const url = new URL("https://api.themoviedb.org/3/watch/providers/movie");

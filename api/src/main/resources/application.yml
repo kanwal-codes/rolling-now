@@ -18,3 +18,13 @@ management:
       show-components: always # component status only (UP/DOWN); details stay hidden
       probes:
         enabled: true
+
+rollingnow:
+  tmdb:
+    read-token: ${TMDB_READ_TOKEN:}
+    base-url: https://api.themoviedb.org/3
+    requests-per-second: 25
+  ingest:
+    regions: CA,IN,US,GB
+    schedule:
+      enabled: false      # set true to refresh new releases and providers nightly

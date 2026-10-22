@@ -31,7 +31,7 @@ Done when `docker compose up -d && ./mvnw spring-boot:run` boots, Flyway applies
 
 Mood tags stay in `movie_tag` (M2). Until then, the API derives `moods` from genres exactly as the web app does today, behind one function so M2 swaps it out.
 
-## M1: ingest and read API (about 1 week)
+## M1: ingest and read API (built 2026-10-22; live TMDB run pending the token)
 
 1. **TMDB client** (`ingest`): typed responses, a token-bucket throttle (stay well under TMDB's limits), retry with backoff on 429 and 5xx, never log the token.
 2. **`sync-catalogue` job** (CLI runner, SPEC section 3): discover by `hi` and `en`, sliced by release-year ranges to get past the 500-page cap, popularity and vote-count floors. Then one detail call per id with `credits,keywords,release_dates,watch/providers`. Idempotent upserts, resumable (store the last completed slice).
@@ -59,6 +59,13 @@ Done when: ~20k films ingested, `/search` filters return correct results from Po
 - **Thin Hindi metadata:** measured in M2, not here.
 - **Free hosting limits:** decide host for the API before M6 (a non-sleeping option); local-only through M4 is fine.
 - **Scope creep:** no auth, enrichment or LLM calls until M1 is done and the web runs on the API.
+
+## Still to do for M1
+
+- Run `npm run check:tmdb`, then `sync-providers` and a dev-sized `sync-catalogue` with a real token; fix whatever real responses contradict (fixtures are hand-written from TMDB's documented shape).
+- Run the full ~20k ingest and spot-check coverage of Hindi titles.
+- TMDB attribution in the web footer is already shown on film, person and taste pages; confirm placement once data is live.
+- `openapi-typescript` types were skipped: the JSON mirrors the web types by construction and is covered by the API tests. Add springdoc if the contract starts to drift.
 
 ## First actions, in order
 

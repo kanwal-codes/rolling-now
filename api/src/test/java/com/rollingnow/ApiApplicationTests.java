@@ -3,6 +3,7 @@ package com.rollingnow;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -17,12 +18,17 @@ class ApiApplicationTests {
 	@Autowired
 	JdbcClient db;
 
+	@BeforeEach
+	void clean() {
+		db.sql("truncate movie, person, provider, app_user cascade").update();
+	}
+
 	@Test
 	void flywayCreatesTheSchema() {
 		List<String> tables = db.sql("select table_name from information_schema.tables where table_schema = 'public'")
 				.query(String.class).list();
 		assertThat(tables).contains("movie", "person", "movie_person", "movie_tag", "movie_embedding", "provider",
-				"movie_provider", "app_user", "interaction", "user_taste", "chat_log");
+				"movie_provider", "movie_release", "provider_region", "app_user", "interaction", "user_taste", "chat_log");
 	}
 
 	@Test

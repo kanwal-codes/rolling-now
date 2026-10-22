@@ -1,4 +1,5 @@
 import { cacheLife } from "next/cache";
+import { api } from "./api";
 import { sampleNew } from "./sample";
 import type { Film, NewFilms } from "./types";
 
@@ -32,6 +33,9 @@ const day = (offset: number) => new Date(Date.now() + offset * 864e5).toISOStrin
 export async function getNew(region: string, providers: number[]): Promise<NewFilms> {
   "use cache";
   cacheLife("hours");
+  const fromApi = await api<NewFilms>(`/api/new?region=${encodeURIComponent(region)}&providers=${encodeURIComponent(providers.join("|"))}`);
+  if (fromApi && (fromApi.nowPlaying.length || fromApi.upcoming.length || fromApi.landed.length)) return fromApi;
+
   if (!process.env.TMDB_READ_TOKEN) return sampleNew(region, providers);
   try {
     const [nowPlaying, upcoming, landed] = await Promise.all([

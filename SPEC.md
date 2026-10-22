@@ -394,7 +394,7 @@ Supersedes the earlier "colour grade" system. The reference is the Google TV hom
 | Milestone | Status |
 |---|---|
 | M0 repo, docker-compose, Flyway, CI | Done 2026-10-22. `api/` boots against docker-compose Postgres (pgvector, pg_trgm), Flyway V1 applies, `/actuator/health` is UP, 4 Testcontainers tests pass, CI workflow in `.github/workflows/ci.yml`. |
-| M1 ingest, search API, `/search`, film page | Web pages built; they call TMDB directly from Next (needs `TMDB_READ_TOKEN`, run `npm run check:tmdb`) or fall back to 13 public-domain sample films. No `api/` yet. |
+| M1 ingest, search API, `/search`, film page | Built and tested against recorded-shape fixtures (19 tests): TMDB client with throttle and retry, ingest jobs (catalogue, new releases, providers), read API (home, film, search, new, person, providers), web switch via `API_URL` with fallback. **Not yet run against live TMDB**: needs `TMDB_READ_TOKEN`, then `npm run check:tmdb` and a real `sync-catalogue`. |
 | M2 enrichment and embeddings | Not started. Mood tags are a lookup from TMDB genres. |
 | M3 chat | UI built. Intent parsing is keyword rules in `web/src/lib/ask.ts`, to be replaced by Claude. |
 | M4 accounts, feedback, profile | UI built (watchlist, lists, reminders, verdicts, taste, profile, settings). All state lives in browser localStorage; no accounts. |

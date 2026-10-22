@@ -1,5 +1,6 @@
 import { cacheLife } from "next/cache";
 import { MOODS, type Film, type FilmDetail, type MoodKey, type Provider, type RegionAvailability } from "./types";
+import { api } from "./api";
 import { sampleDetail } from "./sample";
 
 type TMDetail = {
@@ -49,6 +50,9 @@ function availabilityFrom(results: NonNullable<TMDetail["watch/providers"]>["res
 export async function getFilmDetail(id: string): Promise<FilmDetail | null> {
   "use cache";
   cacheLife("hours");
+
+  const fromApi = await api<FilmDetail>(`/api/movies/${encodeURIComponent(id)}`);
+  if (fromApi) return fromApi;
 
   if (!process.env.TMDB_READ_TOKEN) return sampleDetail(id);
   try {

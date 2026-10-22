@@ -1,4 +1,5 @@
 import { cacheLife } from "next/cache";
+import { api } from "./api";
 import { sampleHome } from "./sample";
 
 export { MOODS } from "./types";
@@ -65,6 +66,9 @@ async function pick(m: TM): Promise<Film | null> {
 export async function getHome(): Promise<Home> {
   "use cache";
   cacheLife("hours");
+
+  const fromApi = await api<Home>("/api/home");
+  if (fromApi?.picks.length) return fromApi;
 
   if (!process.env.TMDB_READ_TOKEN) return sampleHome;
   try {

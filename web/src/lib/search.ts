@@ -1,5 +1,6 @@
 import { cacheLife } from "next/cache";
 import { MOODS, type Film, type FilmDetail, type MoodKey } from "./types";
+import { api } from "./api";
 import { sampleFilms } from "./sample";
 
 export type SearchParams = {
@@ -75,6 +76,19 @@ async function tmdbSearch(p: SearchParams): Promise<Film[]> {
 export async function searchFilms(p: SearchParams): Promise<Film[]> {
   "use cache";
   cacheLife("minutes");
+  const qs = new URLSearchParams();
+  if (p.q?.trim()) qs.set("q", p.q.trim());
+  if (p.mood) qs.set("mood", p.mood);
+  if (p.runtime) qs.set("runtimeMax", p.runtime);
+  if (p.decade) qs.set("decade", p.decade);
+  if (p.sort) qs.set("sort", p.sort);
+  if (p.providers) {
+    qs.set("providers", p.providers);
+    qs.set("region", p.region ?? "CA");
+  }
+  const fromApi = await api<Film[]>(`/api/movies/search?${qs}`);
+  if (fromApi) return fromApi;
+
   if (!process.env.TMDB_READ_TOKEN) return sampleSearch(p);
   try {
     return await tmdbSearch(p);

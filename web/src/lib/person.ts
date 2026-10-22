@@ -1,4 +1,5 @@
 import { cacheLife } from "next/cache";
+import { api } from "./api";
 import { samplePerson } from "./sample";
 import type { PersonDetail } from "./types";
 
@@ -19,6 +20,9 @@ type TMPerson = {
 export async function getPerson(id: string): Promise<PersonDetail | null> {
   "use cache";
   cacheLife("days");
+  const fromApi = await api<PersonDetail>(`/api/people/${encodeURIComponent(id)}`);
+  if (fromApi) return fromApi;
+
   if (!process.env.TMDB_READ_TOKEN) return samplePerson(id);
   try {
     const url = new URL(`https://api.themoviedb.org/3/person/${encodeURIComponent(id)}`);
