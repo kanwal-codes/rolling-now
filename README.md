@@ -58,6 +58,8 @@ The web app uses Clerk (`@clerk/nextjs`) when `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
 
 ### Accounts (needs sign-in configured)
 
+When signed in, the web app keeps the browser library, lists and settings in sync with the api (local-first: changes apply instantly and are pushed in the background). Signing out clears the device only.
+
 `/api/me/**` requires a bearer token from Clerk. Set `CLERK_JWKS_URL` (and optionally `CLERK_ISSUER`); without it every `/api/me` call answers 401. Endpoints: `GET/PATCH /api/me` (profile, country, languages, services, settings), `GET /api/me/library`, `PUT /api/me/titles/movie/{id}` (partial update of saved, watched, verdict, rating, remind), lists under `/api/me/lists`, `POST /api/me/import` (merge what the browser had; never overwrites), `GET /api/me/export`, `POST /api/me/reset-taste`, `DELETE /api/me`. Every request is scoped to the token's user.
 
 ### Personalisation

@@ -251,12 +251,16 @@ export function FilmView({
   film,
   detail,
   layoutId,
+  lead = 0,
+  onHeroReady,
   onBack,
   isSample,
 }: {
   film: Film;
   detail: FilmDetail | null;
   layoutId?: string;
+  lead?: number; // seconds to hold the title reveal while a picture is still growing into this page
+  onHeroReady?: () => void; // the hero picture has loaded
   onBack: () => void;
   isSample?: boolean;
 }) {
@@ -310,7 +314,7 @@ export function FilmView({
   const reveal = (delay: number) => ({
     initial: reduce ? false : { opacity: 0, y: 22 },
     animate: { opacity: 1, y: 0 },
-    transition: { duration: 0.8, ease, delay },
+    transition: { duration: 0.8, ease, delay: delay + lead },
   });
 
   return (
@@ -322,7 +326,7 @@ export function FilmView({
           className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ duration: 1.2, delay: 0.3 }}
+          transition={{ duration: 1.2, delay: 0.3 + lead }}
         >
           <Image src={heroSrc} alt="" fill sizes="25vw" className="scale-125 object-cover opacity-50 blur-[90px] saturate-150" />
           <div className="absolute inset-0 bg-ground/45" />
@@ -353,7 +357,7 @@ export function FilmView({
             transition={{ duration: 16, ease: "linear" }}
           >
             <motion.div className="absolute inset-0" style={{ scale: zoom }}>
-              {heroSrc && <Image src={heroSrc} alt="" fill priority sizes="100vw" className="object-cover object-top" />}
+              {heroSrc && <Image src={heroSrc} alt="" fill priority sizes="100vw" onLoad={onHeroReady} className="object-cover object-top" />}
             </motion.div>
           </motion.div>
         </motion.div>

@@ -52,6 +52,8 @@ export const library = {
   setRating: (film: Film, rating: "love" | "pass", meta: Meta = {}) =>
     update(film, meta, { rating: cur(film)?.rating === rating ? undefined : rating }),
   reset: () => store.set({}),
+  replaceAll: (next: Record<string, Entry>) => store.set(next),
+  snapshot: () => store.get(),
 };
 
 export const useLibrary = store.use;

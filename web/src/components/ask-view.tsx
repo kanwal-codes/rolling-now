@@ -7,6 +7,7 @@ import { ArrowUp, BookmarkSimple, Check, Clock, Heart, X } from "@phosphor-icons
 import { askCriteria, askMessage } from "@/app/actions";
 import { emptyCriteria, uiMoods, type AskError, type AskResponse, type AskResult, type Criteria } from "@/lib/ask-types";
 import { library, useLibrary } from "@/lib/library";
+import { flyFrom, preloadFilm } from "@/lib/fly";
 import { useFilmOpener } from "./film-provider";
 
 const ease = [0.16, 1, 0.3, 1] as const;
@@ -30,6 +31,7 @@ function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
 
 function Row({ r, onHide, index }: { r: AskResult; onHide: () => void; index: number }) {
   const { open } = useFilmOpener();
+  const poster = useRef<HTMLButtonElement>(null);
   const entry = useLibrary()[r.film.id];
   const reduce = useReducedMotion();
   const icon = "grid size-11 place-items-center rounded-full ring-1 ring-white/20 transition-colors hover:bg-white/10";
@@ -44,13 +46,13 @@ function Row({ r, onHide, index }: { r: AskResult; onHide: () => void; index: nu
       transition={{ duration: 0.55, ease, delay: index * 0.06 }}
       className="flex gap-7 border-b border-white/10 py-8 first:pt-0"
     >
-      <button type="button" onClick={() => open(r.film)} aria-label={`Open ${r.film.title}`} className="group shrink-0">
-        <div className="relative aspect-[2/3] w-[112px] overflow-hidden rounded-[10px] bg-surface ring-1 ring-white/10 group-hover:ring-2 group-hover:ring-white">
+      <button ref={poster} type="button" onClick={() => open(r.film, flyFrom(poster.current))} onPointerEnter={() => preloadFilm(r.film)} aria-label={`Open ${r.film.title}`} className="group shrink-0">
+        <div data-fly className="relative aspect-[2/3] w-[112px] overflow-hidden rounded-[10px] bg-surface ring-1 ring-white/10 group-hover:ring-2 group-hover:ring-white">
           {r.film.poster && <Image src={r.film.poster} alt="" fill sizes="112px" className="object-cover object-top" />}
         </div>
       </button>
       <div className="min-w-0 flex-1">
-        <button type="button" onClick={() => open(r.film)} className="text-left">
+        <button type="button" onClick={() => open(r.film, flyFrom(poster.current))} onPointerEnter={() => preloadFilm(r.film)} className="text-left">
           <h3 className="text-3xl font-light tracking-tight hover:underline hover:decoration-white/30 hover:underline-offset-4">{r.film.title}</h3>
         </button>
         <p className="mt-1 text-sm font-light tabular-nums text-white/55">{meta}</p>

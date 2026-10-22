@@ -2,19 +2,41 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, LayoutGroup, motion } from "motion/react";
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import type { Film, FilmDetail } from "@/lib/types";
+import { measure, onScreen, type Fly } from "@/lib/fly";
 import { loadFilm } from "@/app/actions";
 import { FilmView } from "./film-view";
+import { Flyer } from "./film-flyer";
 
-type Opener = { open: (film: Film, origin?: string) => void; go: (href: string) => void; isOpen: boolean };
+// "thumb" is the Top picks strip, whose pictures hand over through a shared layout. A Fly is any other card's picture, which the Flyer grows.
+type Origin = "thumb" | Fly;
+type Opener = { open: (film: Film, origin?: Origin) => void; go: (href: string) => void; isOpen: boolean };
 
 export const FilmOpenerContext = createContext<Opener>({ open: () => {}, go: () => {}, isOpen: false });
 export const useFilmOpener = () => useContext(FilmOpenerContext);
 
-type Opened = { film: Film; origin?: string };
+type Opened = { film: Film; origin?: "thumb"; lead: number };
+type Flying = { film: Film; fly: Fly; dir: "open" | "close" };
 
-function FilmOverlay({ film, origin, onClose }: { film: Film; origin?: string; onClose: () => void }) {
+// While the picture is still growing, the film page waits to reveal its title so the title arrives as the picture lands.
+const LEAD = 0.45;
+
+function FilmOverlay({
+  film,
+  origin,
+  lead,
+  closing,
+  onHeroReady,
+  onClose,
+}: {
+  film: Film;
+  origin?: "thumb";
+  lead: number;
+  closing: boolean;
+  onHeroReady: () => void;
+  onClose: () => void;
+}) {
   const [loaded, setLoaded] = useState<{ id: string; detail: FilmDetail | null } | null>(null);
   const detail = loaded?.id === film.id ? loaded.detail : null;
   const scroller = useRef<HTMLDivElement>(null);
@@ -31,9 +53,9 @@ function FilmOverlay({ film, origin, onClose }: { film: Film; origin?: string; o
   }, [film.id]);
 
   const close = useCallback(() => {
-    scroller.current?.scrollTo({ top: 0 }); // so the image can fly back to its thumbnail
+    if (!closing) scroller.current?.scrollTo({ top: 0 }); // so a shared-layout picture can fly back to its thumbnail
     onClose();
-  }, [onClose]);
+  }, [onClose, closing]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
@@ -44,6 +66,7 @@ function FilmOverlay({ film, origin, onClose }: { film: Film; origin?: string; o
   return (
     <motion.div
       className="fixed inset-0 z-[60]"
+      style={{ pointerEvents: closing ? "none" : undefined }}
       role="dialog"
       aria-modal="true"
       aria-label={film.title}
@@ -54,64 +77,128 @@ function FilmOverlay({ film, origin, onClose }: { film: Film; origin?: string; o
       <motion.div
         className="absolute inset-0 bg-ground"
         initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
+        animate={{ opacity: closing ? 0 : 1 }}
         exit={{ opacity: 0, transition: { duration: 0.6 } }}
-        transition={{ duration: 0.5 }}
+        transition={{ duration: closing ? 0.7 : 0.5 }}
       />
-      <div ref={scroller} className="absolute inset-0 z-10 overflow-y-auto overflow-x-hidden">
+      {/* When the picture is flying home, the page's own content steps aside at once so only the picture is left. */}
+      <motion.div ref={scroller} className="absolute inset-0 z-10 overflow-y-auto overflow-x-hidden" animate={{ opacity: closing ? 0 : 1 }} transition={{ duration: closing ? 0.15 : 0 }}>
         <FilmView
           film={film}
           detail={detail}
           layoutId={origin === "thumb" ? `thumb-${film.id}` : undefined}
+          lead={lead}
+          onHeroReady={onHeroReady}
           onBack={close}
           isSample={!film.poster?.startsWith("http")}
         />
-      </div>
+      </motion.div>
     </motion.div>
   );
 }
 
 export function FilmProvider({ children }: { children: ReactNode }) {
   const [opened, setOpened] = useState<Opened | null>(null);
-  const pushed = useRef(false);
+  const [flying, setFlying] = useState<Flying | null>(null);
+  const [closing, setClosing] = useState(false);
+  const reduce = useReducedMotion();
   const router = useRouter();
 
-  const open = useCallback((film: Film, origin?: string) => {
-    if (!pushed.current) {
-      window.history.pushState({ film: film.id }, "", `/film/${film.id}`);
-      pushed.current = true;
-      setOpened({ film, origin });
-    } else {
-      window.history.replaceState({ film: film.id }, "", `/film/${film.id}`);
-      setOpened({ film });
-    }
+  const pushed = useRef(false);
+  const openedRef = useRef<Opened | null>(null);
+  const origin = useRef<Fly | null>(null); // the card the film grew from, hidden while its picture is away
+  const scrollY = useRef(0); // where the page was when the film opened, put back when it closes
+  const heroReady = useRef<{ promise: Promise<void>; resolve: () => void } | null>(null);
+  useEffect(() => {
+    openedRef.current = opened;
+  }, [opened]);
+
+  const hold = useCallback(() => heroReady.current?.promise ?? Promise.resolve(), []);
+  const onHeroReady = useCallback(() => heroReady.current?.resolve(), []);
+
+  const showCard = useCallback(() => {
+    if (origin.current) origin.current.el.style.visibility = "";
+    origin.current = null;
   }, []);
 
+  const finish = useCallback(() => {
+    showCard();
+    setFlying(null);
+    setOpened(null);
+    // The page behind keeps its place; this only guards against the router resetting it on the way back.
+    requestAnimationFrame(() => {
+      if (Math.abs(window.scrollY - scrollY.current) > 1) window.scrollTo(0, scrollY.current);
+    });
+  }, [showCard]);
+
+  const beginClose = useCallback(() => {
+    const cur = openedRef.current;
+    if (!cur) return;
+    const o = origin.current;
+    const live = o && o.el.isConnected ? measure(o.el) : null;
+    if (o && live && !reduce && onScreen(live)) {
+      setClosing(true);
+      setFlying({ film: cur.film, fly: { ...o, rect: live }, dir: "close" });
+    } else {
+      finish();
+    }
+  }, [reduce, finish]);
+
+  const open = useCallback(
+    (film: Film, o?: Origin) => {
+      if (!pushed.current) {
+        scrollY.current = window.scrollY;
+        window.history.pushState({ film: film.id }, "", `/film/${film.id}`);
+        pushed.current = true;
+        setClosing(false);
+        let resolve: () => void = () => {};
+        heroReady.current = { promise: new Promise<void>((r) => (resolve = r)), resolve: () => resolve() };
+        if (o && o !== "thumb" && !reduce) {
+          origin.current = o;
+          o.el.style.visibility = "hidden";
+          setFlying({ film, fly: o, dir: "open" });
+          setOpened({ film, lead: LEAD });
+        } else {
+          setOpened({ film, origin: o === "thumb" ? "thumb" : undefined, lead: 0 });
+        }
+      } else {
+        // Another film from inside the page: the card we grew from no longer matches what is on screen.
+        window.history.replaceState({ film: film.id }, "", `/film/${film.id}`);
+        showCard();
+        setFlying(null);
+        setOpened({ film, lead: 0 });
+      }
+    },
+    [reduce, showCard],
+  );
+
   const close = useCallback(() => {
-    if (pushed.current) window.history.back();
-    else setOpened(null);
-  }, []);
+    if (pushed.current) window.history.back(); // the popstate below does the closing
+    else beginClose();
+  }, [beginClose]);
 
   // Leave the overlay and go to another page (e.g. a person's filmography).
   const go = useCallback(
     (href: string) => {
       pushed.current = false;
+      showCard();
+      setFlying(null);
       setOpened(null);
       router.push(href);
     },
-    [router],
+    [router, showCard],
   );
 
   useEffect(() => {
     const onPop = () => {
       if (!window.location.pathname.startsWith("/film/")) {
         pushed.current = false;
-        setOpened(null);
+        beginClose();
       }
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, []);
+  }, [beginClose]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -124,6 +211,8 @@ export function FilmProvider({ children }: { children: ReactNode }) {
     }
   }, [opened]);
 
+  const flyerDone = useCallback((dir: "open" | "close") => (dir === "open" ? setFlying(null) : finish()), [finish]);
+
   const value = useMemo(() => ({ open, go, isOpen: !!opened }), [open, go, opened]);
 
   return (
@@ -131,8 +220,20 @@ export function FilmProvider({ children }: { children: ReactNode }) {
       <LayoutGroup>
         {children}
         <AnimatePresence>
-          {opened && <FilmOverlay key="film-overlay" film={opened.film} origin={opened.origin} onClose={close} />}
+          {opened && (
+            <FilmOverlay key="film-overlay" film={opened.film} origin={opened.origin} lead={opened.lead} closing={closing} onHeroReady={onHeroReady} onClose={close} />
+          )}
         </AnimatePresence>
+        {flying && (
+          <Flyer
+            from={flying.fly.rect}
+            poster={flying.fly.src}
+            backdrop={flying.film.backdrop ?? flying.film.thumb}
+            dir={flying.dir}
+            hold={hold}
+            onDone={flyerDone}
+          />
+        )}
       </LayoutGroup>
     </FilmOpenerContext.Provider>
   );

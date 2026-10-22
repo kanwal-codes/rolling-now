@@ -24,7 +24,7 @@ public final class TitleRules {
 
 	/**
 	 * Applies a partial update: fields that are absent stay as they are; {@code verdict} and {@code rating} may be set to null to clear them.
-	 * A verdict means the film was watched; un-watching clears the verdict; Unforgettable counts as loved and Not for me as a pass.
+	 * A verdict means the film was watched; un-watching clears the verdict; a new Unforgettable counts as loved and a new Not for me as a pass, unless the update names a rating itself.
 	 */
 	public static State apply(State cur, Map<String, Object> patch) {
 		for (String key : patch.keySet()) {
@@ -41,11 +41,15 @@ public final class TitleRules {
 			rating = rating(patch.get("rating"));
 		}
 		if (patch.containsKey("verdict")) {
-			verdict = verdict(patch.get("verdict"));
-			if (verdict != null) {
+			Integer next = verdict(patch.get("verdict"));
+			if (next != null) {
 				watched = true;
-				rating = verdict == 3 ? "love" : verdict == 0 ? "pass" : null;
+				// A new verdict sets the matching rating, unless the same update names a rating. Re-sending the same verdict changes nothing.
+				if (!java.util.Objects.equals(next, verdict) && !patch.containsKey("rating")) {
+					rating = next == 3 ? "love" : next == 0 ? "pass" : null;
+				}
 			}
+			verdict = next;
 		}
 		if (!watched) {
 			verdict = null;

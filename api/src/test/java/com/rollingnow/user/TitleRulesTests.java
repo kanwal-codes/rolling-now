@@ -32,6 +32,15 @@ class TitleRulesTests {
 	}
 
 	@Test
+	void anExplicitRatingWinsAndResendingTheSameVerdictKeepsTheRating() {
+		assertThat(TitleRules.apply(State.none(), patch("verdict", 2, "rating", "love"))).isEqualTo(new State(false, true, 2, "love", false));
+		// the web app sends the whole state each time: same verdict, rating set by the heart
+		assertThat(TitleRules.apply(new State(false, true, 2, "love", false), patch("saved", false, "watched", true, "verdict", 2, "rating", "love", "remind", false)))
+				.isEqualTo(new State(false, true, 2, "love", false));
+		assertThat(TitleRules.apply(new State(false, true, 2, "love", false), patch("verdict", 2))).isEqualTo(new State(false, true, 2, "love", false));
+	}
+
+	@Test
 	void unwatchingClearsTheVerdictButKeepsTheRating() {
 		var s = TitleRules.apply(new State(false, true, 2, "love", false), patch("watched", false));
 		assertThat(s).isEqualTo(new State(false, false, null, "love", false));

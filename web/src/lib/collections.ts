@@ -9,6 +9,8 @@ const store = createStore<Record<string, Collection>>("rolling-now.collections",
 
 export const collections = {
   reset: () => store.set({}),
+  replaceAll: (next: Record<string, Collection>) => store.set(next),
+  snapshot: () => store.get(),
   create: (name: string, film?: Film) => {
     const id = crypto.randomUUID().slice(0, 8);
     store.set({ ...store.get(), [id]: { id, name: name.trim() || "Untitled", films: film ? [film] : [], at: Date.now() } });

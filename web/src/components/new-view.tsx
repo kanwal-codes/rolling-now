@@ -10,6 +10,7 @@ import { library, useLibrary } from "@/lib/library";
 import { monthOf, shortDate, whenLabel } from "@/lib/dates";
 import { loadNew } from "@/app/actions";
 import { PosterCard } from "./poster-card";
+import { flyFrom, preloadFilm } from "@/lib/fly";
 import { useFilmOpener } from "./film-provider";
 
 function Row({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
@@ -38,7 +39,7 @@ function SoonCard({ film }: { film: Film }) {
   const src = film.thumb ?? film.backdrop ?? film.poster;
   return (
     <article className="group">
-      <button type="button" onClick={() => open(film)} className="relative block aspect-video w-full overflow-hidden rounded-[14px] bg-surface text-left ring-1 ring-white/10 transition-shadow group-hover:ring-2 group-hover:ring-white" aria-label={`${film.title}, ${film.date ? shortDate(film.date) : ""}`}>
+      <button type="button" data-fly onClick={(e) => open(film, flyFrom(e.currentTarget))} onPointerEnter={() => preloadFilm(film)} className="relative block aspect-video w-full overflow-hidden rounded-[14px] bg-surface text-left ring-1 ring-white/10 transition-shadow group-hover:ring-2 group-hover:ring-white" aria-label={`${film.title}, ${film.date ? shortDate(film.date) : ""}`}>
         {src && <Image src={src} alt="" fill sizes="420px" className="object-cover transition-transform duration-500 group-hover:scale-[1.04]" />}
         <span className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 to-transparent" />
         {film.date && (

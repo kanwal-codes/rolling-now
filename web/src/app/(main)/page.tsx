@@ -2,6 +2,7 @@ import { getHome } from "@/lib/films";
 import { Hero } from "@/components/hero";
 import { Catalogue } from "@/components/catalogue";
 import { FirstRun } from "@/components/first-run";
+import { ForYou } from "@/components/for-you";
 
 export default async function Home() {
   const home = await getHome();
@@ -9,6 +10,7 @@ export default async function Home() {
     <main>
       <FirstRun />
       <Hero picks={home.picks} />
+      <ForYou />
       <Catalogue home={home} />
     </main>
   );
