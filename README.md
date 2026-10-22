@@ -52,6 +52,10 @@ Tagging uses Claude Haiku 5.5 (about 1,500 input tokens and 140 output tokens pe
 
 `POST /api/chat` with `{message, criteria?, excludeIds?}` returns `{criteria, reply, results[{film, reasons, explanation, moods}], clarification, notes}`. Claude turns the message into structured criteria; the catalogue and plain ranking code choose the films; Claude only phrases one sentence per film from the supplied facts, with a template fallback. `POST /api/chat/search` re-runs edited criteria without the model parsing anything. Daily limits per client and in total are in `application.yml` (`rollingnow.chat`). `GET /api/movies/vibe?q=` returns the films nearest to a free-text feeling.
 
+### Accounts (needs sign-in configured)
+
+`/api/me/**` requires a bearer token from Clerk. Set `CLERK_JWKS_URL` (and optionally `CLERK_ISSUER`); without it every `/api/me` call answers 401. Endpoints: `GET/PATCH /api/me` (profile, country, languages, services, settings), `GET /api/me/library`, `PUT /api/me/titles/movie/{id}` (partial update of saved, watched, verdict, rating, remind), lists under `/api/me/lists`, `POST /api/me/import` (merge what the browser had; never overwrites), `GET /api/me/export`, `POST /api/me/reset-taste`, `DELETE /api/me`. Every request is scoped to the token's user.
+
 ### Read API
 
 `GET /api/home`, `/api/movies/{id}`, `/api/movies/search?q&mood&runtimeMax&decade&sort&region&providers`, `/api/new?region&providers`, `/api/people/{id}`, `/api/providers?region`. The JSON mirrors `web/src/lib/types.ts`.

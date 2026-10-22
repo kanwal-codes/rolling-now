@@ -43,3 +43,6 @@ rollingnow:
       api-key: ${OPENAI_API_KEY:}
       model: text-embedding-3-small
       base-url: https://api.openai.com/v1
+  auth:
+    jwk-set-uri: ${CLERK_JWKS_URL:}   # Clerk: https://<your-frontend-api>/.well-known/jwks.json. Empty means no sign-in is accepted.
+    issuer: ${CLERK_ISSUER:}
