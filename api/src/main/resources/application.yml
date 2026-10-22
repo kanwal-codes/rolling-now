@@ -2,6 +2,9 @@ spring:
   application:
     name: api
   datasource:
+    hikari:
+      # With filters (vote floors, language, genres) an HNSW scan would stop early and return too few rows. Iterative scans keep going until the LIMIT is met.
+      connection-init-sql: SET hnsw.iterative_scan = strict_order
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5433/rollingnow}
     username: ${DATABASE_USER:rollingnow}
     password: ${DATABASE_PASSWORD:rollingnow}

@@ -16,7 +16,7 @@ class ExplainerTests {
 	}
 
 	private Explainer withAnswer(String json) {
-		var claude = Mockito.mock(ClaudeJson.class);
+		var claude = Mockito.mock(LlmJson.class);
 		Mockito.when(claude.enabled()).thenReturn(true);
 		Mockito.when(claude.call(Mockito.anyString(), Mockito.anyString(), Mockito.anyMap(), Mockito.anyInt())).thenReturn(JsonMapper.builder().build().readTree(json));
 		return new Explainer(claude);
@@ -33,13 +33,13 @@ class ExplainerTests {
 
 	@Test
 	void fallsBackToTemplatesWhenTheModelFailsOrIsOff() {
-		var claude = Mockito.mock(ClaudeJson.class);
+		var claude = Mockito.mock(LlmJson.class);
 		Mockito.when(claude.enabled()).thenReturn(true);
-		Mockito.when(claude.call(Mockito.anyString(), Mockito.anyString(), Mockito.anyMap(), Mockito.anyInt())).thenThrow(new ClaudeJson.LlmFailure("down"));
+		Mockito.when(claude.call(Mockito.anyString(), Mockito.anyString(), Mockito.anyMap(), Mockito.anyInt())).thenThrow(new LlmJson.LlmFailure("down"));
 		var out = new Explainer(claude).explain("x", List.of(scored(1, "A")));
 		assertThat(out.get(1)).isEqualTo("Fits because: mood: funny; 100 min, under 120.");
 
-		var off = Mockito.mock(ClaudeJson.class);
+		var off = Mockito.mock(LlmJson.class);
 		assertThat(new Explainer(off).explain("x", List.of(scored(1, "A"))).get(1)).startsWith("Fits because");
 	}
 

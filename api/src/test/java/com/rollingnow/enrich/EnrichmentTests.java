@@ -74,16 +74,19 @@ class EnrichmentTests {
 	void embeddingsAreStoredAndOnlyRebuiltWhenTheTextChanges() {
 		store.saveTags(1001, tags("A light comedy.", "funny"), "m");
 		var first = store.needingEmbedding(10);
-		assertThat(first).extracting(EnrichmentStore.EmbedRow::id).containsExactly(1001);
-		assertThat(first.get(0).text()).contains("Rainy Sunday (2025)").contains("A light comedy.").contains("funny");
+		assertThat(first).extracting(EnrichmentStore.EmbedRow::id).containsExactlyInAnyOrder(1001, 1002); // untagged films are embedded too
+		var tagged = first.stream().filter(r -> r.id() == 1001).findFirst().orElseThrow();
+		assertThat(tagged.text()).startsWith("A light comedy.").contains("Mood: funny").contains("Genres: Comedy, Romance").doesNotContain("(2025)");
 
 		float[] v = new float[EmbeddingClient.DIMENSIONS];
 		v[0] = 1f;
-		store.saveEmbedding(1001, v, first.get(0).hash());
+		first.forEach(r -> store.saveEmbedding(r.id(), v, r.hash()));
 		assertThat(store.needingEmbedding(10)).isEmpty();
 
 		store.saveTags(1001, tags("A different summary.", "funny"), "m"); // text changes, so it is stale again
 		assertThat(store.needingEmbedding(10)).extracting(EnrichmentStore.EmbedRow::id).containsExactly(1001);
+		store.saveTags(1002, tags("Now tagged.", "melancholic"), "m"); // an untagged film that gets tags is re-embedded
+		assertThat(store.needingEmbedding(10)).extracting(EnrichmentStore.EmbedRow::id).containsExactlyInAnyOrder(1001, 1002);
 	}
 
 	@Test

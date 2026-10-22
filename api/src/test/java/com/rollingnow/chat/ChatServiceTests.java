@@ -51,7 +51,7 @@ class ChatServiceTests {
 	@MockitoBean
 	EmbeddingClient embeddings;
 	@MockitoBean
-	ClaudeJson claude;
+	LlmJson claude;
 
 	@BeforeEach
 	void seed() {
@@ -168,6 +168,25 @@ class ChatServiceTests {
 	}
 
 	@Test
+	void aClarifyFromTheModelOnARealSentenceIsSearchedByThatSentence() {
+		when(embeddings.embed(anyList())).thenReturn(List.of(vec(-1, 0, 0)));
+		when(intent.parse(anyString(), any())).thenReturn(criteria(b -> b.intent("clarify")));
+		var r = chat.handle(new ChatService.Request("something to creep me out", null, null));
+		assertThat(r.clarification()).isNull();
+		assertThat(ids(r).get(0)).isEqualTo("1003"); // nearest to the (stubbed) vector for that sentence
+		// but a bare greeting still gets the question
+		var hi = chat.handle(new ChatService.Request("hi", null, null));
+		assertThat(hi.clarification()).isNotBlank();
+	}
+
+	@Test
+	void shortFilmsAreLeftOutUnlessTheyAreAskedFor() {
+		put(1007, "Tiny Short", "en", "2020-01-01", 12, "16:Animation", 90, 900, 8.0, new float[] { 0, 0, 1 }, null);
+		assertThat(ids(ask(criteria(b -> b.include("Animation"))))).doesNotContain("1007");
+		assertThat(ids(ask(criteria(b -> b.include("Animation").runtimeMax(20))))).contains("1007");
+	}
+
+	@Test
 	void similarToAFilmUsesItsEmbeddingAndNeverReturnsItself() {
 		var r = ask(criteria(b -> b.intent("similar_to").similar("Rainy Sunday")));
 		assertThat(ids(r)).doesNotContain("1001");
@@ -198,7 +217,7 @@ class ChatServiceTests {
 
 	@Test
 	void ifTheModelFailsTheMessageIsSearchedByFeelingAndTheUserIsTold() {
-		when(intent.parse(anyString(), any())).thenThrow(new ClaudeJson.LlmFailure("boom"));
+		when(intent.parse(anyString(), any())).thenThrow(new LlmJson.LlmFailure("boom"));
 		when(embeddings.embed(anyList())).thenReturn(List.of(vec(-1, 0, 0)));
 		var r = chat.handle(new ChatService.Request("creepy night in", null, null));
 		assertThat(ids(r).get(0)).isEqualTo("1003");

@@ -11,10 +11,14 @@ public final class EmbedText {
 	private EmbedText() {
 	}
 
-	public static String of(String title, Integer year, List<String> genres, List<String> keywords, String tagline, String overview,
-			String summary, List<String> moods) {
-		return "%s (%s). %s. %s. %s. %s. %s. %s.".formatted(title, year == null ? "" : year, String.join(", ", genres), String.join(", ", keywords),
-				orEmpty(tagline), orEmpty(overview), orEmpty(summary), String.join(", ", moods)).replaceAll("\\s+", " ");
+	/**
+	 * Feel first, facts after, and no title: a title in the text makes a short query like "creepy" match films with "Creep" in the name instead
+	 * of films that feel creepy (measured on the real catalogue). Films are still found by title through search and "like X".
+	 */
+	public static String of(String title, Integer year, List<String> genres, List<String> keywords, String tagline, String overview, String summary,
+			List<String> moods) {
+		return "%s Mood: %s. Genres: %s. %s %s Keywords: %s.".formatted(orEmpty(summary), String.join(", ", moods), String.join(", ", genres), orEmpty(tagline),
+				orEmpty(overview), String.join(", ", keywords)).replaceAll("\\s+", " ").trim();
 	}
 
 	public static String hash(String text) {

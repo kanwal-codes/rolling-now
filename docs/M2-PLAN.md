@@ -22,3 +22,10 @@ Goal (SPEC section 4 and 11): every film in the catalogue gets controlled-vocabu
 ## Tests
 
 Vocabulary normalisation (pure unit tests), provider request and response handling against mocked HTTP, tag and embedding persistence and nearest-neighbour SQL on Testcontainers, read API with tags (mood filter, similar, vibe endpoint with a stub embedding client).
+
+## Outcome (2026-10-22)
+
+- Pilot (100 films, 50 Hindi, 35 thin overviews): both providers returned valid output for all 100. Claude Haiku 5.5 averaged 3.1 moods on English and 2.2 to 2.5 on Hindi, set confidence about 0.43 on thin Hindi overviews, and left energy empty for 10 of 25 thin Hindi films. gpt-oss-120b used 3.4 to 3.7 moods everywhere and was more confident on thin data. Mood agreement between the two: at least one shared mood on 100% of films, Jaccard 0.63. Haiku was chosen. Cost per film about 1,550 input and 140 output tokens.
+- Hand check (30 films): about 25 right, 5 partly right, 0 wrong for Haiku. Known weaknesses: "tense" and "dark" are over-assigned to thrillers; `ending` is almost always "unknown" because overviews rarely say how a film ends; `pacing` is often empty.
+- Full run: 7,752 films tagged before Anthropic credit ran out; 3,304 remain. Re-run `tag-movies` after topping up.
+- Embeddings: the first version included the title in the embedded text, and short queries then matched titles ("creepy" returned "Creep", "Creepshow"). Removing the title fixed it. pgvector HNSW scans also stopped early under filters, returning too few rows; `hnsw.iterative_scan = strict_order` fixed that.

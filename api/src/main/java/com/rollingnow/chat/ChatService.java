@@ -91,8 +91,12 @@ public class ChatService {
 	}
 
 	private Response run(Criteria c, String message, Set<Integer> exclude, List<String> notes) {
-		if (Criteria.CLARIFY.equals(c.intentType()) || c.isEmptyRequest()) {
+		if ((Criteria.CLARIFY.equals(c.intentType()) || c.isEmptyRequest()) && !isVibe(message)) {
 			return clarify(c, message, exclude, notes);
+		}
+		if (c.isEmptyRequest() || Criteria.CLARIFY.equals(c.intentType())) {
+			// The model said "clarify" for a message that says something real. Models do this for feelings ("a warm hug after a terrible day"), so search by it.
+			c = withVibe(c, message);
 		}
 
 		float[] query = null;
@@ -201,6 +205,17 @@ public class ChatService {
 		catch (RuntimeException e) {
 			log.warn("Could not write chat_log: {}", e.getMessage());
 		}
+	}
+
+	/** Three or more words is a sentence about what they want, not "hi". */
+	static boolean isVibe(String message) {
+		return message != null && message.trim().split("\\s+").length >= 3;
+	}
+
+	private static Criteria withVibe(Criteria c, String message) {
+		return new Criteria(Criteria.SEARCH, c.languages(), c.genresInclude(), c.genresExclude(), c.runtimeMin(), c.runtimeMax(), c.yearMin(), c.yearMax(), c.certificationMax(),
+				c.people(), c.moods(), c.energyMax(), c.emotionalIntensityMax(), c.romanceLevelMin(), c.humor(), c.suspenseMax(), c.ending(), c.context(), message, c.avoidText(),
+				c.similarToTitle(), c.novelty(), null);
 	}
 
 	private static Criteria withoutPeople(Criteria c) {

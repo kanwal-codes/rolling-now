@@ -18,6 +18,7 @@ public class Retrieval {
 
 	static final int CANDIDATES = 200;
 	private static final int MIN_VOTES = 50;
+	private static final int FEATURE_FLOOR = 40;
 	private static final double TITLE_MATCH = 0.4;
 
 	private final JdbcClient db;
@@ -55,9 +56,13 @@ public class Retrieval {
 			sql.append(" and not (m.genres && cast(:ge as text[]))");
 			params.put("ge", c.genresExclude().toArray(String[]::new));
 		}
-		if (c.runtimeMin() != null) {
-			sql.append(" and m.runtime >= :rmin");
-			params.put("rmin", c.runtimeMin());
+		// Shorts are not what "a movie" means, so there is a 40 minute floor unless the person asks for something shorter.
+		int floor = c.runtimeMin() != null ? Math.min(c.runtimeMin(), FEATURE_FLOOR) : c.runtimeMax() != null && c.runtimeMax() <= 45 ? 0 : FEATURE_FLOOR;
+		sql.append(" and (m.runtime is null or m.runtime >= :rmin)");
+		params.put("rmin", floor);
+		if (c.runtimeMin() != null && c.runtimeMin() > FEATURE_FLOOR) {
+			sql.append(" and m.runtime >= :rminReq");
+			params.put("rminReq", c.runtimeMin());
 		}
 		if (c.runtimeMax() != null) {
 			sql.append(" and m.runtime <= :rmax");

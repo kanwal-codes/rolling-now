@@ -69,12 +69,12 @@ public class EnrichmentStore {
 	public record EmbedRow(int id, String text, String hash, String currentHash) {
 	}
 
-	/** Tagged films whose embedding is missing or was built from different text. */
+	/** Films whose embedding is missing or was built from different text. Untagged films are included (their text just has no summary or moods); when tags arrive the text changes and they are re-embedded. */
 	public List<EmbedRow> needingEmbedding(int limit) {
-		var rows = db.sql("select " + INPUT_COLS + ", t.summary, t.moods, e.input_hash from movie m join movie_tag t on t.movie_id = m.id left join movie_embedding e on e.movie_id = m.id order by m.popularity desc nulls last")
+		var rows = db.sql("select " + INPUT_COLS + ", t.summary, t.moods, e.input_hash from movie m left join movie_tag t on t.movie_id = m.id left join movie_embedding e on e.movie_id = m.id order by m.popularity desc nulls last")
 				.query((rs, i) -> {
 					var in = input(rs);
-					String text = EmbedText.of(in.title(), in.year(), in.genres(), in.keywords(), in.tagline(), in.overview(), rs.getString("summary"), list(rs, "moods"));
+					String text = EmbedText.of(in.title(), in.year(), in.genres(), in.keywords(), in.tagline(), in.overview(), rs.getString("summary"), rs.getArray("moods") == null ? List.of() : list(rs, "moods"));
 					return new EmbedRow(in.id(), text, EmbedText.hash(text), rs.getString("input_hash"));
 				}).list();
 		return rows.stream().filter(r -> !r.hash().equals(r.currentHash())).limit(limit).collect(Collectors.toList());
