@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "check:tmdb": "node --env-file=.env.local scripts/check-tmdb.mjs",
+    "check:tmdb": "node --env-file-if-exists=.env.local scripts/check-tmdb.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
