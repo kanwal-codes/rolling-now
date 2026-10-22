@@ -2,12 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { useSyncExternalStore, type ReactNode } from "react";
+import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from "motion/react";
 import { ArrowLeft, Check, Heart, ListPlus, Plus, X } from "@phosphor-icons/react";
 import { MOODS, REGIONS, type Film, type FilmDetail, type Provider } from "@/lib/types";
 import { VERDICTS, library, useLibrary } from "@/lib/library";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSettings } from "@/lib/settings";
 import { PosterCard } from "./poster-card";
 import { useFilmOpener } from "./film-provider";
@@ -137,6 +137,107 @@ function Feel({ detail }: { detail: FilmDetail }) {
   );
 }
 
+// Two screens only: the essentials straight away, then the rest after one more scroll.
+const SCENES = ["Essentials", "More"] as const;
+
+const subscribeWide = (cb: () => void) => {
+  const mq = window.matchMedia("(min-width: 1024px)");
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+};
+const useWide = () => useSyncExternalStore(subscribeWide, () => window.matchMedia("(min-width: 1024px)").matches, () => false);
+
+function scrollParent(el: HTMLElement | null): HTMLElement | null {
+  for (let p = el?.parentElement ?? null; p; p = p.parentElement) {
+    const o = getComputedStyle(p).overflowY;
+    if (o === "auto" || o === "scroll") return p;
+  }
+  return null;
+}
+
+/** Where it can be watched right now, in a line: your services first, otherwise the first few. */
+function WatchLine({ detail }: { detail: FilmDetail }) {
+  const { region, services } = useSettings();
+  const a = detail.availability[region];
+  const country = REGIONS.find((r) => r.code === region)?.name ?? region;
+  const streaming = a ? [...a.flatrate, ...a.free, ...a.ads.filter((p) => !a.free.some((f) => f.id === p.id) && !a.flatrate.some((f) => f.id === p.id))] : [];
+  const mine = streaming.filter((p) => services.includes(p.id));
+  const shown = (mine.length ? mine : streaming).slice(0, 4);
+  return (
+    <div className="mt-8">
+      <p className="text-sm font-light text-white/50">{mine.length ? "On your services" : streaming.length ? `Streaming in ${country}` : `In ${country}`}</p>
+      {shown.length > 0 ? (
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {shown.map((p) => (
+            <li key={p.id} title={p.name} className="flex items-center gap-2 rounded-xl bg-black/25 py-1 pl-1 pr-3 ring-1 ring-white/20 backdrop-blur-md">
+              <ProviderLogo p={p} size={28} />
+              <span className="text-sm">{p.name}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-[15px] text-white/80">{a && (a.rent.length || a.buy.length) ? "Rent or buy only" : "Not available to stream, rent or buy"}</p>
+      )}
+    </div>
+  );
+}
+
+/** The second screen: how it feels on the left, who is in it on the right. Everything here also appears further down the page. */
+function MoreScene({ detail }: { detail: FilmDetail }) {
+  const { go } = useFilmOpener();
+  const v = detail.vibe;
+  const moods = v && v.moods.length > 0 ? v.moods.map(label) : detail.moods.map((m) => MOODS.find((x) => x.key === m)?.label ?? m);
+  const facts = v
+    ? [
+        v.energy ? LEVELS.energy[v.energy] : null,
+        v.emotionalIntensity ? LEVELS.intensity[v.emotionalIntensity] : null,
+        v.pacing ? `${label(v.pacing)} pace` : null,
+        v.romanceLevel ? LEVELS.romance[v.romanceLevel] : null,
+        v.suspense ? LEVELS.suspense[v.suspense] : null,
+      ].filter(Boolean)
+    : [];
+  const kicker = "mb-5 text-sm font-normal text-white/60";
+  return (
+    <div className="flex w-full items-center justify-between gap-16">
+      <div className="max-w-[560px]">
+        <p className={kicker}>How it feels</p>
+        {v?.summary && <p className="text-4xl font-extralight leading-[1.2] tracking-tight">{v.summary}</p>}
+        {moods.length > 0 && (
+          <div className="mt-8 flex flex-wrap gap-2">
+            {moods.map((m) => (
+              <span key={m} className="rounded-full bg-black/20 px-5 py-2.5 text-[15px] text-white/90 ring-1 ring-white/25 backdrop-blur-md">
+                {m}
+              </span>
+            ))}
+          </div>
+        )}
+        {facts.length > 0 && <p className="mt-6 text-[15px] font-light text-white/65">{facts.join(" · ")}</p>}
+        <p className="mt-5 text-sm font-light text-white/45">{v ? "Tags are written by AI from the film's description and can be wrong." : "Mood tags are a best guess for now."}</p>
+      </div>
+      {detail.cast.length > 0 && (
+        <div className="w-[380px] shrink-0">
+          <p className={kicker}>Starring</p>
+          <ul className="flex flex-col gap-5">
+            {detail.cast.slice(0, 5).map((c) => (
+              <li key={c.id + c.role}>
+                <a href={`/person/${c.id}`} onClick={(e) => { e.preventDefault(); go(`/person/${c.id}`); }} className="group flex items-center gap-4">
+                  <span className="relative size-14 shrink-0 overflow-hidden rounded-full bg-white/10 ring-1 ring-white/20">
+                    {c.photo && <Image src={c.photo} alt="" fill sizes="56px" className="object-cover" />}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-lg group-hover:underline group-hover:decoration-white/30 group-hover:underline-offset-4">{c.name}</span>
+                    <span className="block truncate text-sm font-light text-white/60">{c.role}</span>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Skeleton({ className }: { className: string }) {
   return <div className={`animate-pulse rounded-md bg-white/[0.06] ${className}`} />;
 }
@@ -176,6 +277,28 @@ export function FilmView({
     };
   }, [open]);
 
+  // The scroll stage: on wide screens the hero stays pinned while scrolling swaps the scene on top of the picture.
+  const stage = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLElement | null>(null);
+  const wide = useWide();
+  const [scene, setScene] = useState(0);
+  useLayoutEffect(() => {
+    scroller.current = scrollParent(stage.current) ?? document.documentElement; // the page itself scrolls on a direct visit
+  }, []);
+  const { scrollYProgress } = useScroll({ target: stage, container: scroller, offset: ["start start", "end end"] });
+  useMotionValueEvent(scrollYProgress, "change", (p) => setScene(wide && detail && p >= 0.22 ? 1 : 0));
+  const zoom = useTransform(scrollYProgress, [0, 1], [1, reduce ? 1 : 1.12]);
+  const jump = (i: number) => {
+    const el = stage.current;
+    const root = scroller.current;
+    if (!el || !root) return;
+    const page = root === document.documentElement;
+    const top = el.getBoundingClientRect().top - (page ? 0 : root.getBoundingClientRect().top) + (page ? window.scrollY : root.scrollTop);
+    const length = el.offsetHeight - window.innerHeight;
+    (page ? window : root).scrollTo({ top: top + (i === 0 ? 0 : 0.4 * length), behavior: reduce ? "auto" : "smooth" });
+  };
+  const staged = wide && !!detail;
+
   const runtime = detail?.runtime ?? film.runtime;
   const meta = [film.year || null, runtime ? `${runtime} min` : null, detail?.certification, detail?.genres.slice(0, 3).join(", ")]
     .filter(Boolean)
@@ -212,7 +335,8 @@ export function FilmView({
         Back
       </button>
 
-      <section className="relative z-10 h-[100dvh] min-h-[680px] overflow-hidden">
+      <div ref={stage} className="relative z-10 lg:h-[170dvh]">
+      <section className="relative z-10 h-[100dvh] min-h-[680px] overflow-hidden lg:sticky lg:top-0">
         <motion.div
           layoutId={layoutId}
           style={{ borderRadius: 0 }}
@@ -225,16 +349,28 @@ export function FilmView({
             animate={{ scale: reduce ? 1 : 1.06 }}
             transition={{ duration: 16, ease: "linear" }}
           >
-            {heroSrc && <Image src={heroSrc} alt="" fill priority sizes="100vw" className="object-cover object-top" />}
+            <motion.div className="absolute inset-0" style={{ scale: zoom }}>
+              {heroSrc && <Image src={heroSrc} alt="" fill priority sizes="100vw" className="object-cover object-top" />}
+            </motion.div>
           </motion.div>
         </motion.div>
 
         <div className="absolute inset-0 bg-gradient-to-r from-ground/85 via-ground/25 to-transparent" />
+        {/* While scenes play, the picture stays sharp in the middle and the sides blur and darken so text is readable on any film. */}
+        <motion.div aria-hidden="true" initial={false} animate={{ opacity: staged && scene > 0 ? 1 : 0 }} transition={{ duration: reduce ? 0 : 0.6 }} className="pointer-events-none absolute inset-0">
+          <div className="absolute inset-y-0 left-0 w-[56%] bg-ground/40 backdrop-blur-2xl [mask-image:linear-gradient(to_right,black_45%,transparent)]" />
+          <div className="absolute inset-y-0 right-0 w-[36%] bg-ground/40 backdrop-blur-2xl [mask-image:linear-gradient(to_left,black_35%,transparent)]" />
+        </motion.div>
         {/* Progressive blur: the sharp image dissolves into its own blur at the bottom. */}
         <div className="absolute inset-x-0 bottom-0 h-[55%] backdrop-blur-2xl [mask-image:linear-gradient(to_bottom,transparent,black_75%)]" />
         <div className="absolute inset-x-0 bottom-0 h-[45%] bg-gradient-to-t from-ground/90 via-ground/40 to-transparent" />
 
-        <div className="absolute inset-x-0 bottom-0 mx-auto flex max-w-[1280px] items-end justify-between gap-16 px-10 pb-16 lg:px-16">
+        <motion.div
+          animate={{ opacity: staged && scene > 0 ? 0 : 1, y: staged && scene > 0 ? -24 : 0 }}
+          transition={{ duration: reduce ? 0 : 0.5, ease }}
+          inert={staged && scene > 0}
+          className="absolute inset-x-0 bottom-0 mx-auto flex max-w-[1280px] items-end justify-between gap-16 px-10 pb-16 lg:px-16"
+        >
           <div>
           <motion.div {...reveal(0.35)}>
             {detail?.logo ?? film.logo ? (
@@ -301,9 +437,9 @@ export function FilmView({
           </div>
 
           {detail && (
-            <motion.div {...reveal(0.65)} className="hidden w-[300px] shrink-0 lg:block">
+            <motion.div {...reveal(0.65)} className="hidden w-[340px] shrink-0 lg:block">
               {detail.score ? (
-                <div className="mb-8">
+                <div className="mb-6">
                   <p className="text-6xl font-extralight tabular-nums">
                     {detail.score}
                     <span className="text-xl text-white/50">/10</span>
@@ -325,10 +461,45 @@ export function FilmView({
                   </>
                 )}
               </dl>
+              <WatchLine detail={detail} />
             </motion.div>
           )}
-        </div>
+        </motion.div>
+
+        {staged && detail && (
+          <>
+            <div className="pointer-events-none absolute inset-0 mx-auto flex max-w-[1280px] items-center px-16">
+              <AnimatePresence mode="wait" initial={false}>
+                {scene > 0 && (
+                  <motion.div
+                    key={scene}
+                    initial={reduce ? false : { opacity: 0, y: 26 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -18 }}
+                    transition={{ duration: reduce ? 0 : 0.45, ease }}
+                    className="pointer-events-auto w-full"
+                  >
+                    <MoreScene detail={detail} />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+            <div className="absolute inset-x-0 bottom-8 z-20 flex flex-col items-center gap-3">
+              <motion.p aria-hidden="true" initial={false} animate={{ opacity: scene === 0 ? 1 : 0 }} className="text-sm font-light text-white/60">
+                Scroll for more
+              </motion.p>
+              <div className="flex gap-2">
+                {SCENES.map((name, i) => (
+                  <button key={name} type="button" aria-label={name === "More" ? "Show more about this film" : "Show the essentials"} aria-current={i === scene ? "step" : undefined} onClick={() => jump(i)} className="grid h-5 w-8 place-items-center">
+                    <span className={`h-0.5 rounded-full transition-all ${i === scene ? "w-8 bg-white" : "w-5 bg-white/40"}`} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
       </section>
+      </div>
 
       <div className="relative z-10 mx-auto max-w-[1280px] px-10 pb-32 pt-12 lg:px-16">
         <div className="grid gap-20 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-24">
