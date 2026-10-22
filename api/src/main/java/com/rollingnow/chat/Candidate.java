@@ -7,6 +7,11 @@ public record Candidate(int id, String title, int year, Integer runtime, String 
 		Integer intensity, Integer romance, List<String> humor, Integer suspense, String ending, List<String> contexts, double confidence,
 		double voteAverage, int voteCount, double popularity, Double similarity, float[] embedding, String summary) {
 
+	public Candidate withSimilarity(Double s) {
+		return new Candidate(id, title, year, runtime, language, genres, moods, energy, intensity, romance, humor, suspense, ending, contexts, confidence, voteAverage, voteCount,
+				popularity, s, embedding, summary);
+	}
+
 	/** Franchise key for the "max 2 per franchise" rule: the title before a colon, ignoring a trailing sequel number. */
 	public String franchise() {
 		String t = title.split("[:\\-–]")[0].trim().toLowerCase().replaceAll("\\s+(\\d+|ii|iii|iv|v|vi)$", "");

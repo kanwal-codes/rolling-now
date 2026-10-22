@@ -9,20 +9,29 @@ export type Criteria = {
   yearMax?: number;
   language?: "silent" | "english" | "hindi";
 };
-type AskResult = { film: Film; reason: string; moods: MoodKey[] };
+type AskResult = { film: Film; reason: string; facts: string[]; moods: MoodKey[] };
 type AskResponse = { criteria: Criteria; reply: string; results: AskResult[] };
 export const emptyLegacy: Criteria = { moods: [], exclude: [] };
 
 const WORDS: Record<MoodKey, RegExp> = {
-  cozy: /\b(cozy|cosy|relax\w*|comfort\w*|warm|gentle|calm|easy|wholesome|feel[- ]good|heartwarming)\b/,
-  lively: /\b(funny|fun|laugh\w*|comedy|comedies|lively|upbeat|silly|light[- ]?hearted|entertaining)\b/,
+  cozy: /\b(cozy|cosy|relax\w*|comfort\w*|warm|gentle|calm|easy|wholesome|feel[- ]good|heartwarming|family|kids?|animated|cartoons?)\b/,
+  lively: /\b(funny|fun|laugh\w*|comed\w+|lively|upbeat|silly|hilarious|party|light[- ]?hearted|entertaining)\b/,
   romantic: /\b(romantic|romance|date night|love story|love)\b/,
-  thoughtful: /\b(thoughtful|deep|thought[- ]provoking|meaningful|sad|melancholy|moving|emotional)\b/,
-  tense: /\b(tense|thriller|suspense\w*|edge of|gripping|intense|chase)\b/,
-  eerie: /\b(scary|horror|eerie|creepy|spooky|haunting|dark)\b/,
+  thoughtful: /\b(thoughtful|deep|thought[- ]provoking|mind[- ]?bending|smart|meaningful|sad|melancholy|moving|emotional|drama\w*)\b/,
+  tense: /\b(tense|thrill\w*|suspense\w*|edge of|gripping|intense|chase|action|crime|mystery|heist)\b/,
+  eerie: /\b(scary|horror|eerie|creepy|spooky|haunting|dark|ghosts?|zombies?|vampires?)\b/,
 };
 
 const NUM: Record<string, number> = { one: 1, two: 2, three: 3, an: 1 };
+
+const GREETING = /^\s*(hi|hello|hey|hiya|yo|sup|hola|howdy|good (morning|afternoon|evening)|what'?s up|help)\b[\s!.?]*$/;
+// Said on purpose: no filter, just show me something.
+const OPEN = /\b(popular|trending|anything|whatever|you pick|your choice|no idea|not sure)\b/;
+
+/** True when the message gave us nothing to go on, so asking a question beats guessing. */
+export const isGreeting = (message: string) => GREETING.test(message.toLowerCase());
+export const isBlank = (message: string, c: Criteria) =>
+  !OPEN.test(message.toLowerCase()) && !c.moods.length && !c.exclude.length && !c.maxRuntime && !c.yearMin && !c.yearMax && !c.language;
 
 export function parse(message: string, prev: Criteria): Criteria {
   const m = message.toLowerCase();
@@ -73,15 +82,18 @@ export function describe(c: Criteria): string[] {
   return out;
 }
 
-function reasonFor(f: Film & { runtime?: number }, moods: MoodKey[], c: Criteria, lang?: string): string {
-  const parts: string[] = [];
-  const hit = moods.filter((m) => c.moods.includes(m));
-  if (hit.length) parts.push(hit.map((m) => MOODS.find((x) => x.key === m)!.label.toLowerCase()).join(" and "));
-  if (f.runtime) parts.push(c.maxRuntime ? `${f.runtime} min, inside your ${c.maxRuntime >= 120 && c.maxRuntime % 60 === 0 ? `${c.maxRuntime / 60} hour` : `${c.maxRuntime} minute`} limit` : `${f.runtime} min`);
-  if (lang && c.language) parts.push(lang.toLowerCase());
-  if (!parts.length) return "A well-regarded pick that fits what you asked for.";
-  const s = parts.join(", ");
-  return s[0].toUpperCase() + s.slice(1) + ".";
+/** The first sentence of the film's description, trimmed. Better than a canned line when nothing else matched. */
+const gist = (overview: string) => {
+  const s = (overview ?? "").split(/(?<=[.!?])\s/)[0] ?? "";
+  return s.length > 130 ? `${s.slice(0, s.lastIndexOf(" ", 127))}...` : s;
+};
+
+/** A line about the film (its own description, trimmed) plus short facts for the tags, e.g. "Lively", "88 min". */
+function reasonFor(f: Film & { runtime?: number }, moods: MoodKey[], c: Criteria, lang?: string): { reason: string; facts: string[] } {
+  const facts = moods.filter((m) => c.moods.includes(m)).map((m) => MOODS.find((x) => x.key === m)!.label);
+  if (f.runtime) facts.push(`${f.runtime} min`);
+  if (lang && c.language) facts.push(lang[0].toUpperCase() + lang.slice(1));
+  return { reason: gist(f.overview) || "A well-regarded pick that fits what you asked for.", facts };
 }
 
 function fromSample(c: Criteria): AskResult[] {
@@ -98,7 +110,7 @@ function fromSample(c: Criteria): AskResult[] {
     .map((d) => ({ d, score: d.moods.filter((m) => c.moods.includes(m)).length * 10 + (d.score ?? 0) }))
     .sort((a, b) => b.score - a.score)
     .slice(0, 6)
-    .map(({ d }) => ({ film: d, moods: d.moods, reason: reasonFor(d, d.moods, c, d.language) }));
+    .map(({ d }) => ({ film: d, moods: d.moods, ...reasonFor(d, d.moods, c, d.language) }));
 }
 
 type TMResult = { id: number; title: string; release_date?: string; overview: string; poster_path: string | null; backdrop_path: string | null; genre_ids: number[] };
@@ -136,7 +148,7 @@ async function fromTmdb(c: Criteria): Promise<AskResult[]> {
         thumb: r.backdrop_path ? `https://image.tmdb.org/t/p/w780${r.backdrop_path}` : null,
         logo: null,
       };
-      return { film, moods, reason: reasonFor(film, moods, c) };
+      return { film, moods, ...reasonFor(film, moods, c) };
     });
 }
 
@@ -149,7 +161,9 @@ export async function run(criteria: Criteria): Promise<AskResponse> {
   }
   const chips = describe(criteria);
   const reply = results.length
-    ? `Here ${results.length === 1 ? "is one" : `are ${results.length}`} that fit${chips.length ? `: ${chips.join(", ").toLowerCase()}` : ""}.`
+    ? chips.length
+      ? `Here ${results.length === 1 ? "is one" : `are ${results.length}`} that fit: ${chips.join(", ").toLowerCase()}.`
+      : "Here is what is popular right now."
     : "Nothing matches all of that. Try removing one of the filters.";
   return { criteria, reply, results };
 }

@@ -1,5 +1,8 @@
 package com.rollingnow.chat;
 
+import com.rollingnow.personalize.MovieFeatures;
+import com.rollingnow.personalize.Taste;
+import com.rollingnow.personalize.TasteModel;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -23,6 +26,11 @@ public final class Ranker {
 	}
 
 	public List<Scored> score(List<Candidate> candidates, Criteria c, double catalogueMean) {
+		return score(candidates, c, catalogueMean, null);
+	}
+
+	/** With a taste profile, the taste term (SPEC 5.3) is how well a film's genres, moods, language and era match what this person has liked. */
+	public List<Scored> score(List<Candidate> candidates, Criteria c, double catalogueMean, Taste taste) {
 		if (candidates.isEmpty()) {
 			return List.of();
 		}
@@ -31,6 +39,8 @@ public final class Ranker {
 		double[] quality = minMax(candidates.stream().mapToDouble(x -> bayes(x, catalogueMean)).toArray());
 		double[] novelty = noveltyTerm(candidates, c);
 		boolean useTags = tagWeights(c).total > 0;
+		boolean useTaste = taste != null && taste.positive() >= 2;
+		double[] tasteTerm = useTaste ? minMax(candidates.stream().mapToDouble(x -> TasteModel.featureScore(taste, featuresOf(x))).toArray()) : null;
 
 		var out = new ArrayList<Scored>();
 		for (int i = 0; i < candidates.size(); i++) {
@@ -45,17 +55,33 @@ public final class Ranker {
 				sum += w.tagMatch() * tagMatch(x, c);
 				weight += w.tagMatch();
 			}
+			if (useTaste) {
+				sum += w.taste() * tasteTerm[i];
+				weight += w.taste();
+			}
 			sum += w.quality() * quality[i];
 			weight += w.quality();
 			if (novelty != null) {
 				sum += w.novelty() * novelty[i];
 				weight += w.novelty();
 			}
-			// taste is not available until accounts exist (M4/M5); its weight is redistributed by leaving it out.
-			out.add(new Scored(x, weight == 0 ? 0 : sum / weight, reasons(x, c)));
+			var why = reasons(x, c);
+			if (useTaste) {
+				var liked = TasteModel.reasons(taste, featuresOf(x), 2).stream().filter(k -> !k.startsWith("languages:") && !k.startsWith("decades:")).map(k -> k.substring(k.indexOf(':') + 1)).toList();
+				if (!liked.isEmpty()) {
+					why = new ArrayList<>(why);
+					why.add("fits your taste: " + String.join(", ", liked));
+				}
+			}
+			out.add(new Scored(x, weight == 0 ? 0 : sum / weight, why));
 		}
 		out.sort(Comparator.comparingDouble(Scored::score).reversed());
 		return out;
+	}
+
+	private static MovieFeatures featuresOf(Candidate x) {
+		return new MovieFeatures(x.id(), x.language(), x.genres(), x.moods() == null ? List.of() : x.moods(), x.confidence(), x.year() / 10 * 10, x.runtime(), List.of(), x.voteAverage(),
+				x.voteCount(), null);
 	}
 
 	/** Bayesian average rating, so a 9.0 from 40 votes does not beat an 8.0 from 40,000. */

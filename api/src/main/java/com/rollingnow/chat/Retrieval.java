@@ -29,8 +29,16 @@ public class Retrieval {
 		this.db = db;
 	}
 
-	/** @param queryVector when set, candidates are the nearest films to it; films without an embedding are skipped */
+	/** Only films streaming (subscription, free or with ads) on one of these services in this region. */
+	public record Availability(String region, List<Integer> providers) {
+	}
+
 	public List<Candidate> candidates(Criteria c, List<Integer> personIds, float[] queryVector, Set<Integer> exclude, boolean anyGenre, boolean random) {
+		return candidates(c, personIds, queryVector, exclude, anyGenre, random, null);
+	}
+
+	/** @param queryVector when set, candidates are the nearest films to it; films without an embedding are skipped */
+	public List<Candidate> candidates(Criteria c, List<Integer> personIds, float[] queryVector, Set<Integer> exclude, boolean anyGenre, boolean random, Availability avail) {
 		var sql = new StringBuilder("select m.id, m.title, extract(year from m.release_date)::int as year, m.runtime, m.original_language, m.genres, t.moods, t.energy, "
 				+ "t.emotional_intensity, t.romance_level, t.humor, t.suspense, t.ending, t.contexts, coalesce(t.confidence, 0) as confidence, t.summary, "
 				+ "coalesce(m.vote_average, 0) as vote_average, coalesce(m.vote_count, 0) as vote_count, coalesce(m.popularity, 0) as popularity");
@@ -85,6 +93,11 @@ public class Retrieval {
 		if (!personIds.isEmpty()) {
 			sql.append(" and exists (select 1 from movie_person mp where mp.movie_id = m.id and mp.person_id in (:pids))");
 			params.put("pids", personIds);
+		}
+		if (avail != null && !avail.providers().isEmpty()) {
+			sql.append(" and exists (select 1 from movie_provider mp where mp.movie_id = m.id and mp.region = :availRegion and mp.provider_id in (:availIds) and mp.kind in ('flatrate', 'free', 'ads'))");
+			params.put("availRegion", avail.region());
+			params.put("availIds", avail.providers());
 		}
 		if (!exclude.isEmpty()) {
 			sql.append(" and m.id not in (:ex)");

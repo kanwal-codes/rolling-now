@@ -28,7 +28,7 @@ export type Criteria = {
   clarification: string | null;
 };
 
-export type AskResult = { film: Film; reasons: string[]; explanation: string; moods: string[] };
+export type AskResult = { film: Film; reasons: string[]; explanation: string; moods: string[]; streamingOn?: string[]; mine?: boolean };
 export type AskResponse = { criteria: Criteria; reply: string; results: AskResult[]; clarification: string | null; notes: string[] };
 export type AskError = { error: string };
 

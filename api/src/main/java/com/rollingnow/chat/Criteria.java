@@ -22,6 +22,11 @@ public record Criteria(String intentType, List<String> languages, List<String> g
 				null, null, null, null, null, null, "low", null);
 	}
 
+	public Criteria withLanguages(List<String> l) {
+		return new Criteria(intentType, l, genresInclude, genresExclude, runtimeMin, runtimeMax, yearMin, yearMax, certificationMax, people, moods, energyMax,
+				emotionalIntensityMax, romanceLevelMin, humor, suspenseMax, ending, context, vibeText, avoidText, similarToTitle, novelty, clarification);
+	}
+
 	public boolean hasHardFilter() {
 		return !languages.isEmpty() || !genresInclude.isEmpty() || !genresExclude.isEmpty() || runtimeMin != null || runtimeMax != null
 				|| yearMin != null || yearMax != null || certificationMax != null || !people.isEmpty();

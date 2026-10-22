@@ -99,6 +99,22 @@ public class ChatService {
 			c = withVibe(c, message);
 		}
 
+		var found = find(c, PersonContext.NONE, exclude, notes, null);
+		if (found.chosen().isEmpty()) {
+			return new Response(found.criteria(), "I could not find films matching that. " + loosenHint(found.criteria()), List.of(), null, notes);
+		}
+		return respond(found.criteria(), message, found.chosen(), notes);
+	}
+
+	public record Found(Criteria criteria, List<Ranker.Scored> chosen) {
+	}
+
+	/**
+	 * Retrieval and ranking for one request, shared by the one-shot chat and the conversational agent: hard filters in SQL, nearest films to the feeling (or
+	 * to the person's taste when there is no feeling), ranking with their taste, then a diverse top list. Their seen films are never returned.
+	 */
+	public Found find(Criteria c, PersonContext me, Set<Integer> exclude, List<String> notes, Retrieval.Availability avail) {
+		exclude.addAll(me.seen());
 		float[] query = null;
 		if (c.similarToTitle() != null) {
 			var found = retrieval.resolveTitle(c.similarToTitle());
@@ -128,18 +144,23 @@ public class ChatService {
 		}
 
 		boolean surprise = Criteria.SURPRISE.equals(c.intentType());
-		var candidates = retrieval.candidates(c, people, query, exclude, false, surprise);
+		// With no feeling or film to match, start from the films nearest this person's taste rather than simply the most popular.
+		boolean byTaste = query == null && !surprise && me.personalised() && me.taste().vector() != null;
+		var order = byTaste ? me.taste().vector() : query;
+		var candidates = retrieval.candidates(c, people, order, exclude, false, surprise, avail);
 		if (candidates.size() < RESULTS && c.genresInclude().size() > 1) {
-			candidates = retrieval.candidates(c, people, query, exclude, true, surprise);
+			candidates = retrieval.candidates(c, people, order, exclude, true, surprise, avail);
 			notes.add("Few films match all of " + String.join(" and ", c.genresInclude()) + ", so I included films matching either.");
 		}
+		if (byTaste) {
+			candidates = candidates.stream().map(x -> x.withSimilarity(null)).toList(); // ordered by taste, but scored by the taste term, not as a feeling match
+		}
 		if (candidates.isEmpty()) {
-			return new Response(c, "I could not find films matching that. " + loosenHint(c), List.of(), null, notes);
+			return new Found(c, List.of());
 		}
 
-		var ranked = ranker.score(candidates, c, retrieval.catalogueMean());
-		var chosen = surprise ? sample(ranked, RESULTS) : pick(ranked);
-		return respond(c, message, chosen, notes);
+		var ranked = ranker.score(candidates, c, retrieval.catalogueMean(), me.taste());
+		return new Found(c, surprise ? sample(ranked, RESULTS) : pick(ranked));
 	}
 
 	private Response clarify(Criteria c, String message, Set<Integer> exclude, List<String> notes) {

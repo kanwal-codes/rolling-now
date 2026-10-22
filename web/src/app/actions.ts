@@ -6,7 +6,7 @@ export async function loadFilm(id: string) {
   return getFilmDetail(id);
 }
 
-import { parse, run, emptyLegacy } from "@/lib/ask";
+import { parse, run, emptyLegacy, isBlank, isGreeting } from "@/lib/ask";
 import { apiPost } from "@/lib/api";
 import { fromLegacy, toLegacy, type AskError, type AskResponse, type Criteria } from "@/lib/ask-types";
 
@@ -17,12 +17,14 @@ const friendly = (status: number, message: string) =>
 async function offline(message: string | null, prev: Criteria | null): Promise<AskResponse> {
   const legacy = message === null ? toLegacy(prev ?? fromLegacy(emptyLegacy)) : parse(message, prev ? toLegacy(prev) : emptyLegacy);
   const res = await run(legacy);
+  // Nothing to go on ("hi", "hmm"): ask, and show what is popular meanwhile instead of pretending the picks fit.
+  const ask = message !== null && isBlank(message, legacy) ? (isGreeting(message) ? "Hi! What are you in the mood for?" : "Tell me a feeling, a length or a language and I will narrow it down.") : null;
   return {
     criteria: fromLegacy(res.criteria),
-    reply: res.reply,
-    clarification: null,
+    reply: ask ? `${ask} Meanwhile, here is what is popular.` : res.reply,
+    clarification: ask,
     notes: [],
-    results: res.results.map((r) => ({ film: r.film, reasons: [], explanation: r.reason, moods: r.moods })),
+    results: res.results.map((r) => ({ film: r.film, reasons: r.facts, explanation: r.reason, moods: r.moods })),
   };
 }
 

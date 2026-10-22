@@ -49,17 +49,17 @@ export function PillNav() {
   };
   const fade = { initial: reduce ? false : { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.25, delay: 0.12 } } as const;
   return (
-    <header inert={detail} className={`pointer-events-none fixed inset-x-0 top-6 z-50 px-10 transition-[opacity,transform,visibility] duration-300 ease-out ${detail ? "invisible -translate-y-6 opacity-0" : ""} in-data-[tabs-stuck=true]:invisible in-data-[tabs-stuck=true]:-translate-y-6 in-data-[tabs-stuck=true]:opacity-0 in-data-[film-open=true]:invisible in-data-[film-open=true]:opacity-0 motion-reduce:transition-none`}>
-      <div className="mx-auto grid max-w-[1600px] grid-cols-[1fr_auto_1fr] items-center">
+    <header inert={detail} className={`pointer-events-none fixed inset-x-0 top-4 z-50 px-3 sm:top-6 sm:px-10 transition-[opacity,transform,visibility] duration-300 ease-out ${detail ? "invisible -translate-y-6 opacity-0" : ""} in-data-[tabs-stuck=true]:invisible in-data-[tabs-stuck=true]:-translate-y-6 in-data-[tabs-stuck=true]:opacity-0 in-data-[film-open=true]:invisible in-data-[film-open=true]:opacity-0 motion-reduce:transition-none`}>
+      <div className="mx-auto grid max-w-[1600px] grid-cols-[1fr_auto] items-center sm:grid-cols-[1fr_auto_1fr]">
         <Link
           href="/"
           aria-label="Rolling Now home"
-          className={`pointer-events-auto grid size-12 place-items-center justify-self-start rounded-full text-white ${glass}`}
+          className={`pointer-events-auto hidden size-12 place-items-center justify-self-start rounded-full text-white sm:grid ${glass}`}
         >
           <Reel className="size-6" />
         </Link>
 
-        <nav aria-label="Main" className="pointer-events-auto flex items-center gap-3">
+        <nav aria-label="Main" className="pointer-events-auto flex items-center gap-3 justify-self-start sm:justify-self-auto">
           <motion.div
             layout
             style={{ borderRadius: 9999 }}
@@ -107,8 +107,8 @@ export function PillNav() {
                       aria-current={active ? "page" : undefined}
                       className={
                         active
-                          ? "rounded-full bg-white px-5 py-2.5 text-[15px] font-medium text-black"
-                          : "rounded-full px-5 py-2.5 text-[15px] font-normal text-white/75 transition-colors hover:bg-white/10 hover:text-white"
+                          ? "rounded-full bg-white px-3.5 py-2.5 text-[15px] font-medium text-black sm:px-5"
+                          : "rounded-full px-3.5 py-2.5 text-[15px] font-normal text-white/75 transition-colors hover:bg-white/10 hover:text-white sm:px-5"
                       }
                     >
                       {item.label}
