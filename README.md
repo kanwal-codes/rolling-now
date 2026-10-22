@@ -33,7 +33,7 @@ java -jar $JAR --job=sync-new --spring.main.web-application-type=none
 
 `sync-catalogue` options: `--limit` (films per run), `--min-year`, `--per-slice` (cap per language and year), `--min-votes-en`, `--min-votes-hi`, `--force`. Runs are idempotent and resumable: films synced in the last 7 days are skipped. Omit `--limit` and `--min-year` for the full ~20k run (about 15 minutes at the default 25 requests/second). Set `rollingnow.ingest.schedule.enabled=true` to refresh new releases and providers nightly.
 
-No token yet? `docker compose exec -T db psql -U rollingnow -d rollingnow < api/dev/seed.sql` loads six public-domain sample films so the web app can run against the api.
+No token yet? (Not needed once you have run the ingest; the seed rows use ids 9001 to 9006 and 90010 to 90032, so delete them before mixing with real data.) `docker compose exec -T db psql -U rollingnow -d rollingnow < api/dev/seed.sql` loads six public-domain sample films so the web app can run against the api.
 
 ### Read API
 

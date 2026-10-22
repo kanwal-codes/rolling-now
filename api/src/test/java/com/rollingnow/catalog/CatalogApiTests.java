@@ -57,7 +57,7 @@ class CatalogApiTests {
 		store(Fixtures.movie(1002, "Sunheri Raat", "hi", "2024-06-01", 140, "18:Drama", 30.0, 800, 7.9, null, Fixtures.watch("IN", "free", 232, "ZEE5")));
 		store(Fixtures.movie(1003, "Midnight Crawl", "en", Fixtures.today(-20), 101, "53:Thriller,27:Horror", 80.0, 900, 6.8, Fixtures.today(-20),
 				Fixtures.watch("CA", "ads", 73, "Tubi")));
-		store(Fixtures.movie(1004, "Old Classic", "en", "1962-05-05", 88, "18:Drama", 5.0, 600, 8.0, null, "{\"results\":{}}"));
+		store(Fixtures.movie(1004, "Old Classic", "en", "1962-05-05", 88, "18:Drama", 5.0, 1500, 8.0, null, "{\"results\":{}}"));
 	}
 
 	private void store(String json) {
@@ -129,6 +129,19 @@ class CatalogApiTests {
 				.andExpect(jsonPath("$.films[0].id").value("1001")).andExpect(jsonPath("$.films[0].job").value("Director"));
 		mvc.perform(get("/api/people/10011")).andExpect(jsonPath("$.known").value("Acting")).andExpect(jsonPath("$.films[0].job").value("Lead"));
 		mvc.perform(get("/api/people/5")).andExpect(status().isNotFound());
+	}
+
+	@Test
+	void aDirectorFiledUnderWritingByTmdbIsStillShownAsDirecting() throws Exception {
+		db.sql("update person set known_for = 'Writing' where id = 10010").update();
+		mvc.perform(get("/api/people/10010")).andExpect(jsonPath("$.known").value("Directing"));
+	}
+
+	@Test
+	void similarPrefersTheSameLanguageThenSharedGenres() throws Exception {
+		store(Fixtures.movie(1005, "English Comedy", "en", "2023-01-01", 90, "35:Comedy", 1.0, 500, 6.5, null, "{\"results\":{}}"));
+		store(Fixtures.movie(1006, "Hindi Comedy", "hi", "2023-01-01", 90, "35:Comedy,10749:Romance", 99.0, 500, 6.5, null, "{\"results\":{}}"));
+		mvc.perform(get("/api/movies/1001")).andExpect(jsonPath("$.similar[0].id").value("1005")).andExpect(jsonPath("$.similar[1].id").value("1006"));
 	}
 
 	@Test

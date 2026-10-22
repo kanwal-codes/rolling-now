@@ -81,7 +81,7 @@ public class Catalog {
 			return new FilmDetail(f.id(), f.title(), f.year(), f.runtime(), f.overview(), f.tagline(), f.poster(), f.backdrop(), f.thumb(), f.logo(),
 					genres, directors(id), cast(id), votes > 0 ? Math.round(avg * 10) / 10.0 : null, votes > 0 ? votes : null,
 					certification(rs.getString("certifications")), released == null ? null : released.toString(),
-					languageName(rs.getString("original_language")), list(rs, "countries"), Moods.of(genres), similar(id, genres), availability(id));
+					languageName(rs.getString("original_language")), list(rs, "countries"), Moods.of(genres), similar(id, genres, list(rs, "keywords"), rs.getString("original_language")), availability(id));
 		}).optional();
 	}
 
@@ -96,12 +96,13 @@ public class Catalog {
 						Img.url(rs.getString("profile_path"), "w185"))).list();
 	}
 
-	private List<Film> similar(int id, List<String> genres) {
+	/** Same language first, then shared genres, then shared keywords. M2 replaces this with embedding neighbours. */
+	private List<Film> similar(int id, List<String> genres, List<String> keywords, String language) {
 		if (genres.isEmpty()) {
 			return List.of();
 		}
-		return db.sql("select " + COLS + " from movie m where m.id <> :id and m.poster_path is not null and m.genres && cast(:g as text[]) order by cardinality(array(select unnest(m.genres) intersect select unnest(cast(:g as text[])))) desc, m.popularity desc nulls last limit 10")
-				.param("id", id).param("g", genres.toArray(String[]::new)).query(FILM).list();
+		return db.sql("select " + COLS + " from movie m where m.id <> :id and m.poster_path is not null and m.genres && cast(:g as text[]) order by (m.original_language = :lang) desc, cardinality(array(select unnest(m.genres) intersect select unnest(cast(:g as text[])))) desc, cardinality(array(select unnest(m.keywords) intersect select unnest(cast(:k as text[])))) desc, m.popularity desc nulls last limit 10")
+				.param("id", id).param("g", genres.toArray(String[]::new)).param("k", keywords.toArray(String[]::new)).param("lang", language).query(FILM).list();
 	}
 
 	private Map<String, Availability> availability(int id) {
@@ -148,7 +149,7 @@ public class Catalog {
 		}
 		String sort = s.sort() == null ? "popular" : s.sort();
 		if ("rating".equals(sort)) {
-			sql.append(" and m.vote_count >= 500 order by m.vote_average desc nulls last, m.vote_count desc");
+			sql.append(" and m.vote_count >= 1000 order by m.vote_average desc nulls last, m.vote_count desc");
 		}
 		else if ("newest".equals(sort)) {
 			sql.append(" order by m.release_date desc nulls last");
@@ -194,10 +195,8 @@ public class Catalog {
 		var p = row.orElseThrow();
 		var films = db.sql("select " + COLS + ", string_agg(distinct case when mp.role = 'director' then 'Director' else coalesce(nullif(mp.character, ''), 'Actor') end, ', ') as job from movie_person mp join movie m on m.id = mp.movie_id where mp.person_id = :id and m.poster_path is not null group by m.id order by m.popularity desc nulls last limit 36")
 				.param("id", id).query(FILM_JOB).list();
-		String known = (String) p[5];
-		if (known == null) {
-			known = films.stream().filter(f -> "Director".equals(f.job())).count() * 2 > films.size() ? "Directing" : "Acting";
-		}
+		boolean mostlyDirected = films.stream().filter(f -> "Director".equals(f.job())).count() * 2 > films.size();
+		String known = mostlyDirected ? "Directing" : p[5] != null ? (String) p[5] : "Acting";
 		return Optional.of(new PersonDetail(Integer.toString(id), (String) p[0], Img.url((String) p[1], "w500"), known, orEmpty((String) p[2]),
 				(String) p[3], (String) p[4], films, "tmdb"));
 	}

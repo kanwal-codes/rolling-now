@@ -92,6 +92,11 @@ function PersonLink({ id, name, go }: { id: string; name: string; go: (href: str
   );
 }
 
+// "2009-12-23" becomes "December 23, 2009"; a bare year (sample data) is left alone.
+function releaseLabel(date: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T12:00:00`).toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric" }) : date;
+}
+
 function Skeleton({ className }: { className: string }) {
   return <div className={`animate-pulse rounded-md bg-white/[0.06] ${className}`} />;
 }
@@ -359,7 +364,7 @@ export function FilmView({
                   {detail.releaseDate && (
                     <>
                       <dt className="font-light text-white/45">Released</dt>
-                      <dd className="tabular-nums text-white/90">{detail.releaseDate}</dd>
+                      <dd className="tabular-nums text-white/90">{releaseLabel(detail.releaseDate)}</dd>
                     </>
                   )}
                   {detail.certification && (
