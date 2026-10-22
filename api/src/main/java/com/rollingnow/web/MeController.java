@@ -1,5 +1,7 @@
 package com.rollingnow.web;
 
+import com.rollingnow.personalize.FeedService;
+import com.rollingnow.personalize.TasteService;
 import com.rollingnow.user.UserService;
 import com.rollingnow.user.UserViews;
 import java.util.Map;
@@ -28,9 +30,13 @@ import org.springframework.web.server.ResponseStatusException;
 class MeController {
 
 	private final UserService users;
+	private final FeedService feed;
+	private final TasteService taste;
 
-	MeController(UserService users) {
+	MeController(UserService users, FeedService feed, TasteService taste) {
 		this.users = users;
+		this.feed = feed;
+		this.taste = taste;
 	}
 
 	private UUID me(Jwt jwt) {
@@ -45,6 +51,34 @@ class MeController {
 	@PatchMapping
 	UserViews.Profile update(@AuthenticationPrincipal Jwt jwt, @RequestBody Map<String, Object> patch) {
 		return users.updateProfile(me(jwt), patch);
+	}
+
+	/** The personalised homepage: Picked for you and friends once there is enough to go on, editorial sections otherwise. */
+	@GetMapping("/feed")
+	FeedService.Feed feed(@AuthenticationPrincipal Jwt jwt) {
+		return feed.feed(me(jwt), null);
+	}
+
+	/** What we think this person likes, with how sure we are, so they can check it and correct it. */
+	@GetMapping("/taste")
+	Map<String, Object> tasteSummary(@AuthenticationPrincipal Jwt jwt) {
+		return feed.summary(me(jwt));
+	}
+
+	/** "I don't actually like this": ignore one inferred preference, e.g. key=genres:Horror. */
+	@PutMapping("/taste/muted")
+	ResponseEntity<Void> mute(@AuthenticationPrincipal Jwt jwt, @RequestParam String key) {
+		if (!key.matches("(languages|genres|moods|decades|people):.{1,80}")) {
+			throw new IllegalArgumentException("key must look like genres:Horror");
+		}
+		taste.mute(me(jwt), key);
+		return ResponseEntity.noContent().build();
+	}
+
+	@DeleteMapping("/taste/muted")
+	ResponseEntity<Void> unmute(@AuthenticationPrincipal Jwt jwt, @RequestParam String key) {
+		taste.unmute(me(jwt), key);
+		return ResponseEntity.noContent().build();
 	}
 
 	@GetMapping("/library")

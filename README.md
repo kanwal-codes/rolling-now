@@ -56,6 +56,10 @@ Tagging uses Claude Haiku 5.5 (about 1,500 input tokens and 140 output tokens pe
 
 `/api/me/**` requires a bearer token from Clerk. Set `CLERK_JWKS_URL` (and optionally `CLERK_ISSUER`); without it every `/api/me` call answers 401. Endpoints: `GET/PATCH /api/me` (profile, country, languages, services, settings), `GET /api/me/library`, `PUT /api/me/titles/movie/{id}` (partial update of saved, watched, verdict, rating, remind), lists under `/api/me/lists`, `POST /api/me/import` (merge what the browser had; never overwrites), `GET /api/me/export`, `POST /api/me/reset-taste`, `DELETE /api/me`. Every request is scoped to the token's user.
 
+### Personalisation
+
+`GET /api/feed?languages=hi,en` is the editorial feed for visitors. Signed in, `GET /api/me/feed` returns personalised sections (after five positive signals) followed by editorial ones, each with a reason. `GET /api/me/taste` shows what was learned and how sure we are; `PUT`/`DELETE /api/me/taste/muted?key=genres:Horror` ignores or restores one inferred preference. Taste is recomputed on every reaction (`PUT /api/me/titles/...`).
+
 ### Read API
 
 `GET /api/home`, `/api/movies/{id}`, `/api/movies/search?q&mood&runtimeMax&decade&sort&region&providers`, `/api/new?region&providers`, `/api/people/{id}`, `/api/providers?region`. The JSON mirrors `web/src/lib/types.ts`.

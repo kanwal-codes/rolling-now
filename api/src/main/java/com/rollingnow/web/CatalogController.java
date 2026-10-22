@@ -3,6 +3,7 @@ package com.rollingnow.web;
 import com.rollingnow.catalog.Catalog;
 import com.rollingnow.catalog.SearchQuery;
 import com.rollingnow.enrich.EmbeddingClient;
+import com.rollingnow.personalize.FeedService;
 import com.rollingnow.catalog.Views;
 import java.util.Arrays;
 import java.util.List;
@@ -20,10 +21,19 @@ class CatalogController {
 
 	private final Catalog catalog;
 	private final EmbeddingClient embeddings;
+	private final FeedService feed;
 
-	CatalogController(Catalog catalog, EmbeddingClient embeddings) {
+	CatalogController(Catalog catalog, EmbeddingClient embeddings, FeedService feed) {
 		this.catalog = catalog;
 		this.embeddings = embeddings;
+		this.feed = feed;
+	}
+
+	/** The editorial feed for someone who is not signed in. Signed-in people get /api/me/feed. */
+	@GetMapping("/feed")
+	FeedService.Feed editorialFeed(@RequestParam(required = false) String languages) {
+		var langs = languages == null ? List.<String>of() : Arrays.stream(languages.split(",")).map(String::trim).filter(l -> l.equals("hi") || l.equals("en")).toList();
+		return feed.feed(null, langs);
 	}
 
 	@GetMapping("/home")

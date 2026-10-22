@@ -3,6 +3,7 @@ package com.rollingnow.user;
 import com.rollingnow.catalog.Catalog;
 import com.rollingnow.catalog.Moods;
 import com.rollingnow.catalog.Views;
+import com.rollingnow.personalize.TasteService;
 import com.rollingnow.user.TitleRules.State;
 import com.rollingnow.user.UserViews.ImportResult;
 import com.rollingnow.user.UserViews.Library;
@@ -37,10 +38,12 @@ public class UserService {
 
 	private final JdbcClient db;
 	private final Catalog catalog;
+	private final TasteService taste;
 
-	public UserService(JdbcClient db, Catalog catalog) {
+	public UserService(JdbcClient db, Catalog catalog, TasteService taste) {
 		this.db = db;
 		this.catalog = catalog;
+		this.taste = taste;
 	}
 
 	/** The user for a token subject, created on first sight. */
@@ -140,6 +143,7 @@ public class UserService {
 					.param("m", after.remind()).update();
 		}
 		recordEvents(user, tmdbId, before, after, source);
+		taste.recompute(user); // what we know about this person changes with every reaction (SPEC 6.4)
 		return after;
 	}
 
