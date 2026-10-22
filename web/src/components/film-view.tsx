@@ -28,7 +28,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function WhereToWatch({ detail }: { detail: FilmDetail }) {
+/** The full list of ways to watch. With {@code kinds} it shows only those groups, for when the pinned screen already covers streaming. */
+function WhereToWatch({ detail, kinds }: { detail: FilmDetail; kinds?: string[] }) {
   const { region, services } = useSettings();
   const a = detail.availability[region];
   const groups: { label: string; list: Provider[] }[] = a
@@ -37,18 +38,19 @@ function WhereToWatch({ detail }: { detail: FilmDetail }) {
         { label: "Free", list: [...a.free, ...a.ads.filter((p) => !a.free.some((f) => f.id === p.id))] },
         { label: "Rent", list: a.rent },
         { label: "Buy", list: a.buy },
-      ].filter((g) => g.list.length)
+      ].filter((g) => g.list.length && (!kinds || kinds.includes(g.label)))
     : [];
   const mine = a ? [...a.flatrate, ...a.free, ...a.ads].filter((p) => services.includes(p.id)) : [];
   const regionName = REGIONS.find((r) => r.code === region)?.name ?? region;
+  if (kinds && groups.length === 0) return null;
 
   return (
-    <Section title="Where to watch">
+    <Section title={kinds ? "Rent or buy" : "Where to watch"}>
       {groups.length === 0 ? (
         <p className="max-w-[48ch] text-lg font-light text-white/60">Not available to stream, rent or buy in {regionName} right now.</p>
       ) : (
         <>
-          {services.length > 0 && (
+          {services.length > 0 && !kinds && (
             <p className="mb-8 text-xl font-light text-white/90">
               {mine.length ? `On ${[...new Set(mine.map((p) => p.name))].join(" and ")}, in your services.` : "Not on any of your services."}
             </p>
@@ -508,12 +510,14 @@ export function FilmView({
               <p className="max-w-[62ch] text-xl font-light leading-[1.7] text-white/85">{film.overview}</p>
             </Section>
 
-            {detail && <WhereToWatch detail={detail} />}
+            {/* On wide screens the pinned screens already show streaming, the feel and the main cast, so only what they leave out appears here. */}
+            {detail && (staged ? <WhereToWatch detail={detail} kinds={["Rent", "Buy"]} /> : <WhereToWatch detail={detail} />)}
 
-            <Section title="Cast">
+            {(!staged || (detail?.cast.length ?? 0) > 5) && (
+            <Section title={staged ? "Also in the cast" : "Cast"}>
               {detail ? (
                 <ul className="grid grid-cols-2 gap-x-10 gap-y-6 xl:grid-cols-3">
-                  {detail.cast.map((c) => (
+                  {(staged ? detail.cast.slice(5) : detail.cast).map((c) => (
                     <li key={c.id + c.role}>
                       <a href={`/person/${c.id}`} onClick={(e) => { e.preventDefault(); go(`/person/${c.id}`); }} className="group flex items-center gap-4">
                         {c.photo && (
@@ -537,8 +541,9 @@ export function FilmView({
                 </div>
               )}
             </Section>
+            )}
 
-            {detail && <Feel detail={detail} />}
+            {detail && !staged && <Feel detail={detail} />}
           </div>
 
           <aside className="lg:sticky lg:top-12 lg:self-start">
