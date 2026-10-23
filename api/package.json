@@ -14,7 +14,8 @@
     "migrate": "node --env-file=../web/.env.local --env-file=.env.shared src/cli.ts migrate",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "bundle": "mkdir -p public && echo 'Rolling Now api' > public/index.txt && esbuild src/index.ts --bundle --platform=node --format=esm --target=node24 --outfile=api/index.js --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\""
+    "bundle": "mkdir -p public && echo 'Rolling Now api' > public/index.txt && esbuild src/index.ts --bundle --platform=node --format=esm --target=node24 --outfile=api/index.js --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
+    "deploy": "npm run bundle && vercel deploy --prod --yes"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.1.0",
