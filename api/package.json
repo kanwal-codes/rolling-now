@@ -1,0 +1,28 @@
+{
+  "name": "api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=../web/.env.local --env-file-if-exists=.env src/index.ts",
+    "start": "node src/index.ts",
+    "shared": "node --env-file=../web/.env.local --env-file=.env.shared src/index.ts",
+    "job": "node --env-file-if-exists=../web/.env.local --env-file-if-exists=.env src/cli.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.1.0",
+    "@hono/node-server": "^2.1.5",
+    "hono": "^4.13.13",
+    "jose": "^6.2.13",
+    "postgres": "^3.4.9"
+  },
+  "devDependencies": {
+    "@testcontainers/postgresql": "^12.2.1",
+    "@types/node": "^24",
+    "typescript": "^5",
+    "vitest": "^5.0.5"
+  }
+}

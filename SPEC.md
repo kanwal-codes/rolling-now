@@ -11,8 +11,8 @@ Status: draft 2 · 2026-10-22 · web prototype built on sample data; backend (M0
 | v1 scope | Everything through the personalized homepage feed (chat → feedback/learning → feed). Where-to-watch (stream / free / rent / buy by country) is in, using TMDB watch-provider data powered by JustWatch, with attribution. |
 | Catalogue | ~20k movies, original language `hi` + `en`, popularity/vote-count filtered. |
 | AI | Claude API (intent, tagging, explanations) + OpenAI `text-embedding-3-small` (1536-dim) → pgvector. |
-| Stack | Next.js (App Router, TS, Tailwind) · Spring Boot 4.1 (Java 25 LTS) modular monolith · Postgres + pgvector + pg_trgm · Flyway. |
-| Auth | Supabase Auth (email and password; it sends the confirmation and reset emails). The web app holds the login in HTTP-only cookies; Spring Security resource server verifies the Supabase token against its published keys. Chat/search/detail work signed-out. |
+| Stack | Next.js (App Router, TS, Tailwind) · TypeScript API on Node 24 (Hono, `postgres`, `jose`) modular monolith · Postgres + pgvector + pg_trgm · plain SQL migrations. One language across web and api. |
+| Auth | Supabase Auth (email and password; it sends the confirmation and reset emails). The web app holds the login in HTTP-only cookies; the api verifies the Supabase token against the project's published keys (`jose`). Chat/search/detail work signed-out. |
 | Hosting | Vercel (web) · Fly.io or Railway (api, Docker) · Supabase (Postgres with pgvector, and Auth). |
 | Not in v1 | Redis, microservices, group sessions, Wikidata, native mobile app, reviews and other social features. Desktop web is built first; responsive and mobile layouts come after M4. |
 
@@ -23,7 +23,7 @@ Principle that never changes: **the LLM translates language to structured criter
 ```
 rolling-now/
   web/                 Next.js app
-  api/                 Spring Boot app (Flyway migrations in src/main/resources/db/migration)
+  api/                 TypeScript app (SQL migrations in migrations/, source in src/, tests in test/)
   docker-compose.yml   local postgres (pgvector/pgvector:pg16)
   SPEC.md
 ```
@@ -43,7 +43,7 @@ chat         orchestrates intent → retrieval → ranking → explain
 web          controllers, security, rate limiting
 ```
 
-## 2. Data model (Flyway V1)
+## 2. Data model (migration V1)
 
 ```sql
 create extension if not exists vector;
@@ -319,7 +319,7 @@ Signed-out users get the editorial sections only.
 
 `/` feed (or onboarding if new) · `/discover` chat + suggested prompts + optional filter sidebar · `/search` structured filters (language, genre, year, runtime, rating) · `/movie/[id]` detail + similar + feedback buttons · `/profile` taste (user-confirmed vs inferred; edit, remove, reset) · `/onboarding`.
 
-### 8.2 REST (Spring Boot, OpenAPI via springdoc; optional `openapi-typescript` for web types)
+### 8.2 REST (Hono)
 
 | Method | Path | Auth |
 |---|---|---|
@@ -333,11 +333,11 @@ Signed-out users get the editorial sections only.
 | POST | `/api/me/reset` (clears interactions + taste) | user |
 | DELETE | `/api/me` | user |
 
-Ingest/enrich jobs run as CLI runners (`java -jar api.jar --job=enrich`) and `@Scheduled` for nightly refresh. They are not HTTP endpoints.
+Ingest/enrich jobs run as CLI jobs (`npm run job -- tag-movies`) and an optional nightly timer (`INGEST_SCHEDULE=true`). They are not HTTP endpoints.
 
 ### 8.3 Limits
 
-Chat rate limit: 20 messages/day anonymous (per IP), 60/day signed in, via in-memory Caffeine counters (`ponytail:` single instance; move to DB/Redis if you scale out). Set a hard monthly spend cap in the Anthropic and OpenAI consoles.
+Chat rate limit: 20 messages/day anonymous (per IP), 60/day signed in, via in-memory counters (`ponytail:` single instance; move to DB/Redis if you scale out). Set a hard monthly spend cap in the Anthropic and OpenAI consoles.
 
 ## 9. Privacy
 
@@ -359,7 +359,7 @@ Chat rate limit: 20 messages/day anonymous (per IP), 60/day signed in, via in-me
 
 | # | Deliverable | Done when |
 |---|---|---|
-| M0 | Repo, docker-compose, Flyway V1, CI build | `docker compose up` + both apps boot |
+| M0 | Repo, docker-compose, migration V1, CI build | `docker compose up` + both apps boot |
 | M1 | TMDb ingest ~20k, search API, `/search`, `/movie/[id]` | structured filters work reliably; attribution in the footer |
 | M2 | Enrichment + embeddings (pilot 100 → full) | tag accuracy ≥80% on the hand-check; vector search returns sensible neighbours |
 | M3 | Chat: intent, retrieval, ranking, explanations, refine | ≥70% good on golden queries; scoring unit tests green |
@@ -393,12 +393,13 @@ Supersedes the earlier "colour grade" system. The reference is the Google TV hom
 
 | Milestone | Status |
 |---|---|
-| M0 repo, docker-compose, Flyway, CI | Done 2026-10-22. `api/` boots against docker-compose Postgres (pgvector, pg_trgm), Flyway V1 applies, `/actuator/health` is UP, 4 Testcontainers tests pass, CI workflow in `.github/workflows/ci.yml`. |
+| M0 repo, docker-compose, migrations, CI | Done 2026-10-22. `api/` boots against docker-compose Postgres (pgvector, pg_trgm), migration V1 applies, `/actuator/health` is UP, 4 Testcontainers tests pass, CI workflow in `.github/workflows/ci.yml`. |
 | M1 ingest, search API, `/search`, film page | Built and tested against recorded-shape fixtures (19 tests): TMDB client with throttle and retry, ingest jobs (catalogue, new releases, providers), read API (home, film, search, new, person, providers), web switch via `API_URL` with fallback. Verified live 2026-10-22: `npm run check:tmdb` passes (9 of 9 endpoints) and a dev-sized ingest stored 1,940 films (en and hi, 2005 onward) with 8k people, 47k provider offers and 8.7k release dates; the web app ran end to end on it. Full ~20k ingest still to do. |
 | M2 enrichment and embeddings | Done 2026-10-22. Pilot: Claude Haiku 5.5 vs Cerebras gpt-oss-120b on 100 stratified films; 30 hand-checked, Haiku about 25 right and 5 partly right, none wrong; Cerebras over-tagged and was overconfident on thin overviews. All 11,056 films with an overview are tagged and all 11,061 films are embedded (text-embedding-3-small, no title in the embedded text). Vibe search returns sensible neighbours. |
 | M3 chat | Built 2026-10-22: Claude intent to structured criteria, hard-filter retrieval with vector candidates, pure ranker with MMR and diversity caps, grounded explanations with template fallback, daily limits, Cerebras fallback when Claude is unavailable. Golden set of 30 questions: 29 satisfy every hard constraint, about 27 judged good on a hand read (bar: 70%). Re-run with Claude Haiku 5.5 as the primary model after credit was restored: 29 of 30 hard-constraint pass again, richer criteria and more specific explanations, about 4.7 s per answer (Cerebras fallback: about 1.1 s). Ask page wired to it; the keyword engine remains as the offline fallback. |
 | M4 accounts, feedback, profile | Backend built 2026-10-22: JWT resource server (Supabase tokens; set `SUPABASE_URL`), `/api/me` profile and settings, library (save, watched, verdict, rating, reminder), lists, first-sign-in import of browser data, export, reset taste, delete account, interaction events recorded on every change. 16 tests. Web wired 2026-10-22: sign-in, sign-up, forgot and reset password pages (Supabase Auth), local-first sync (library, lists, settings and profile diff-pushed through server actions with the user's token; first sign-in imports the browser's data; sign-out clears the device only). Verified end to end with a real sign-up. Without `API_URL` the app stays browser-only. |
 | M5 onboarding and feed | Backend built 2026-10-22: taste model (affinity and confidence per language, genre, mood, decade, director, with shrinkage, decay and a taste vector), stored per user on every reaction; feed with Picked for you, Because you loved X, More of a genre, New for you, Hidden gems, Something different, then editorial sections; unlocks at 5 positive signals; watched and passed films never shown; taste summary with mute and unmute. 25 tests. Web: signed-in Discover shows personalised rows (`ForYou`) from `/api/me/feed`, refreshed after each reaction; below 5 positive signals it shows a nudge. Still to do: onboarding that feeds the taste model (languages, moods) and a taste editor for mute. |
+| Port to TypeScript | Done 2026-10-22. The Java/Spring api was rewritten in TypeScript (Hono, `postgres`, `jose`, the Anthropic TypeScript SDK) with the same HTTP contract, so the web app did not change. The SQL migrations moved over unchanged and a database that Flyway already migrated is recognised. Checked three ways: the 113 tests (the 105 Java tests ported, plus new ones), a side-by-side run of both apis on the real 11k-film database (home, film, search, new, people, providers, feed, chat search: identical ids, order and reasons), and a real Supabase login against a local Supabase. |
 | M6 eval, limits, deploy | Not started. |
 
 Next: M1, see `docs/BACKEND-PLAN.md`.

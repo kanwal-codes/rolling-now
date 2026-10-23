@@ -1,5 +1,7 @@
 # M2 plan: enrichment (mood tags and embeddings)
 
+> Written while the api was Java (Spring Boot). The api has since been rewritten in TypeScript with the same behaviour; read class names here as the matching files in `api/src`, and see SPEC.md section 14.
+
 Goal (SPEC section 4 and 11): every film in the catalogue gets controlled-vocabulary mood and thematic tags and an embedding, so the read API can filter by mood, find similar films by feel, and answer vibe queries. Done when tag accuracy is at least 80% on a hand-check and vector search returns sensible neighbours.
 
 ## Design

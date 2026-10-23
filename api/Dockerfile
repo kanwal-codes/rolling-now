@@ -1,16 +1,12 @@
-# Build: docker build -t rolling-now-api api/   Run: see README (needs DATABASE_URL, DATABASE_USER, DATABASE_PASSWORD and the API keys).
-FROM eclipse-temurin:25-jdk AS build
-WORKDIR /src
-COPY .mvn .mvn
-COPY mvnw pom.xml ./
-RUN ./mvnw -q -B dependency:go-offline
+# Build: docker build -t rolling-now-api api/   Run: see README (needs DATABASE_URL and the API keys). Node runs the TypeScript directly, so there is no build step.
+FROM node:24-slim
+ENV NODE_ENV=production
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
 COPY src src
-RUN ./mvnw -q -B -DskipTests package && mv target/api-*.jar /app.jar
-
-FROM eclipse-temurin:25-jre
-RUN useradd --system --uid 10001 app
-USER app
-COPY --from=build /app.jar /app.jar
+COPY migrations migrations
+USER node
 EXPOSE 8080
-# Fits a 512 MB instance; raise it if the host gives more memory.
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=70", "-jar", "/app.jar"]
+HEALTHCHECK --interval=30s --timeout=3s CMD node -e "fetch('http://localhost:'+(process.env.PORT||8080)+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+CMD ["node", "src/index.ts"]

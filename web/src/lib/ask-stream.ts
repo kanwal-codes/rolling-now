@@ -3,7 +3,7 @@ import type { Criteria } from "./ask-types";
 import type { Entry } from "./library";
 import type { Settings } from "./settings";
 
-/** A film the guide chose to show, with its own reason for this person. Mirrors ChatAgent.Card in the api. */
+/** A film the guide chose to show, with its own reason for this person. Mirrors Card in api/src/chat/agent.ts in the api. */
 export type AgentCard = { film: Film; why: string; reasons: string[]; moods: string[]; streamingOn: string[]; onYourServices: boolean; onWatchlist: boolean };
 
 export type Handlers = {

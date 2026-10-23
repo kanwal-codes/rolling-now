@@ -1,5 +1,7 @@
 # Backend start plan (M0 and M1)
 
+> Written while the api was Java (Spring Boot). The api has since been rewritten in TypeScript with the same behaviour; read class names here as the matching files in `api/src`, and see SPEC.md section 14.
+
 Goal: replace the web app's direct TMDB calls and made-up sample data with our own catalogue in Postgres, served by a Spring Boot API. When this is done the web app behaves the same, but every film fact comes from our database. M2 (enrichment) and M3 (Claude chat) build on it. The schema, packages and endpoints are already in SPEC sections 1, 2, 3 and 8; this plan is the order of work and the changes since the spec.
 
 ## Decisions to confirm first

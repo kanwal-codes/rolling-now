@@ -1,7 +1,7 @@
 import type { Film, MoodKey } from "./types";
 import type { Criteria as Legacy } from "./ask";
 
-// What the chat api understands. Mirrors api/.../chat/Criteria.java.
+// What the chat api understands. Mirrors api/src/chat/criteria.ts.
 export type Criteria = {
   intentType: string;
   languages: string[];

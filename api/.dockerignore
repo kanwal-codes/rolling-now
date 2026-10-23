@@ -1,5 +1,6 @@
-target
-.git
+node_modules
+test
 eval
 dev
+.env*
 *.md

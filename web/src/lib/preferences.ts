@@ -1,4 +1,4 @@
-/** What a person tells us outright, as opposed to taste we learn. Mirrors api/.../personalize/Preferences.java. */
+/** What a person tells us outright, as opposed to taste we learn. Mirrors api/src/personalize/preferences.ts. */
 export type Preferences = {
   avoidGenres: string[];
   likeGenres: string[];

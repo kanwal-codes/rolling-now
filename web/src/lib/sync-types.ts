@@ -1,7 +1,7 @@
 import type { Film } from "./types";
 import type { Preferences } from "./preferences";
 
-// What /api/me returns. Mirrors api/.../user/UserViews.java.
+// What /api/me returns. Mirrors api/src/user/service.ts.
 export type ServerProfile = { displayName: string | null; region: string; languages: string[]; onboarded: boolean; settings: Record<string, unknown>; services: number[]; preferences?: Partial<Preferences> };
 export type ServerItem = {
   film: Film;
