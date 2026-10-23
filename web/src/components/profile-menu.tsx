@@ -97,8 +97,8 @@ export function ProfileMenu() {
               <span className="min-w-0">
                 <span className="block truncate text-base text-white">{name?.trim() || "Your profile"}</span>
                 <span className="block truncate text-sm font-light text-white/55">
-                  {country}
-                  {services.length ? ` · ${services.length} ${services.length === 1 ? "service" : "services"}` : ""}
+                  {account.signedIn && account.email ? account.email : country}
+                  {!account.signedIn && services.length ? ` · ${services.length} ${services.length === 1 ? "service" : "services"}` : ""}
                 </span>
               </span>
             </Link>

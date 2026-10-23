@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { VERDICTS, useLibrary } from "@/lib/library";
 import { useCollections } from "@/lib/collections";
 import { useSettings } from "@/lib/settings";
+import { useAccount } from "@/lib/account";
 import { REGIONS } from "@/lib/types";
 import { buildProfile, headline } from "@/lib/taste";
 import { Avatar } from "./profile-menu";
@@ -13,7 +14,10 @@ import { PosterCard } from "./poster-card";
 const btn = "rounded-full px-6 py-3 text-[15px] ring-1 ring-white/20 text-white/85 transition-colors hover:bg-white/10";
 
 export function ProfileView() {
-  const { name, region, services } = useSettings();
+  const local = useSettings();
+  const account = useAccount();
+  const { region, services } = local;
+  const name = account.signedIn ? (account.name ?? local.name) : local.name;
   const lib = useLibrary();
   const lists = Object.keys(useCollections()).length;
   const entries = useMemo(() => Object.values(lib).sort((a, b) => b.at - a.at), [lib]);
@@ -28,6 +32,7 @@ export function ProfileView() {
         <Avatar name={name} size={112} />
         <div>
           <h1 className="text-6xl font-extralight tracking-tight">{name?.trim() || "Your profile"}</h1>
+          {account.signedIn && account.email && <p className="mt-2 text-base font-light text-white/50">{account.email}</p>}
           <p className="mt-3 text-lg font-light text-white/60">
             Watching from {country}
             {services.length ? `, on ${services.length} ${services.length === 1 ? "service" : "services"}` : ""}
@@ -36,8 +41,30 @@ export function ProfileView() {
         <div className="ml-auto flex gap-3">
           <Link href="/settings" className={btn}>Edit profile</Link>
           <Link href="/taste" className={btn}>Taste profile</Link>
+          {account.signedIn && (
+            <button type="button" onClick={account.signOut} className={btn}>
+              Sign out
+            </button>
+          )}
         </div>
       </div>
+
+      {account.enabled && account.loaded && !account.signedIn && (
+        <div className="mt-12 flex flex-wrap items-center justify-between gap-6 rounded-3xl bg-white/[0.05] p-8 ring-1 ring-white/10">
+          <div>
+            <p className="text-2xl font-light tracking-tight">Keep this on every device.</p>
+            <p className="mt-2 max-w-[52ch] text-[15px] font-light text-white/60">Create a free account to save your library, lists and taste, and get picks that learn from what you love.</p>
+          </div>
+          <div className="flex gap-3">
+            <Link href="/sign-up" className="rounded-full bg-white px-6 py-3 text-[15px] font-medium text-black">
+              Create account
+            </Link>
+            <Link href="/sign-in" className={btn}>
+              Sign in
+            </Link>
+          </div>
+        </div>
+      )}
 
       {line && <p className="mt-16 max-w-[24ch] text-balance text-5xl font-extralight leading-[1.08] tracking-tight text-white/90">{line}</p>}
 

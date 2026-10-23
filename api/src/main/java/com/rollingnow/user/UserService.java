@@ -46,19 +46,37 @@ public class UserService {
 		this.taste = taste;
 	}
 
-	/** The user a token names. A token for an account that has since been deleted is refused. */
-	public UUID requireUser(String subject) {
+	/**
+	 * The user a Supabase login token names. A person's id here is their Supabase user id; the first time we see them their row is created, with the name they
+	 * gave when signing up. Later their email is kept in step, but the name they have since chosen here is never overwritten.
+	 */
+	public UUID ensureUser(org.springframework.security.oauth2.jwt.Jwt jwt) {
 		UUID id;
 		try {
-			id = UUID.fromString(subject);
+			id = UUID.fromString(jwt.getSubject());
 		}
 		catch (IllegalArgumentException e) {
 			throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED, "Sign in again.");
 		}
-		if (db.sql("select count(*) from app_user where id = :u").param("u", id).query(Integer.class).single() == 0) {
-			throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED, "Sign in again.");
+		String email = jwt.getClaimAsString("email");
+		String name = null;
+		Object meta = jwt.getClaim("user_metadata");
+		if (meta instanceof Map<?, ?> m && m.get("name") instanceof String n && !n.isBlank()) {
+			name = n.trim().length() > 30 ? n.trim().substring(0, 30) : n.trim();
 		}
+		db.sql("insert into app_user (id, email, display_name) values (:id, :e, :n) on conflict (id) do update set email = excluded.email").param("id", id).param("e", email).param("n", name).update();
 		return id;
+	}
+
+	/** Id, email and name for the web app to show who is signed in. */
+	public Map<String, Object> account(UUID user) {
+		return db.sql("select email, display_name from app_user where id = :u").param("u", user).query((rs, i) -> {
+			var m = new LinkedHashMap<String, Object>();
+			m.put("id", user.toString());
+			m.put("email", rs.getString("email"));
+			m.put("name", rs.getString("display_name"));
+			return m;
+		}).single();
 	}
 
 	// ---- profile

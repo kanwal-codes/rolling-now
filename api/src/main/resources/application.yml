@@ -47,4 +47,4 @@ rollingnow:
       model: text-embedding-3-small
       base-url: https://api.openai.com/v1
   auth:
-    secret: ${AUTH_SECRET:}   # signs login tokens; at least 32 random characters. Empty means sign-up and sign-in are off.
+    supabase-url: ${SUPABASE_URL:}   # the Supabase project that handles sign-in, e.g. https://abcd.supabase.co. Empty means no sign-in is accepted.

@@ -9,6 +9,8 @@ import { library } from "@/lib/library";
 import { collections } from "@/lib/collections";
 import { ConfirmDialog } from "./confirm-dialog";
 import { Reveal } from "./reveal";
+import { AccountRows } from "./account-section";
+import { useAccount } from "@/lib/account";
 
 const KEYS = ["rolling-now.settings", "rolling-now.library", "rolling-now.collections"];
 
@@ -45,6 +47,7 @@ const btn = "rounded-full px-6 py-2.5 text-[15px] text-white/85 ring-1 ring-whit
 
 export function SettingsView() {
   const s = useSettings();
+  const account = useAccount();
   const router = useRouter();
   const file = useRef<HTMLInputElement>(null);
   const [note, setNote] = useState("");
@@ -83,6 +86,12 @@ export function SettingsView() {
       <h1 className="text-6xl font-extralight tracking-tight">Settings</h1>
 
       <div className="mt-14">
+        {account.enabled && (
+          <Section title="Account">
+            <AccountRows Row={Row} />
+          </Section>
+        )}
+
         <Section title="Profile">
           <Row label="Display name" hint="Shown in your menu and on your profile. It is not shared when you share your taste.">
             <input

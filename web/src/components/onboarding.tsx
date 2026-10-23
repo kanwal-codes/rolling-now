@@ -9,12 +9,12 @@ import { Check } from "@phosphor-icons/react";
 import { REGIONS, type Film, type MoodKey, type Provider } from "@/lib/types";
 import { settings, useSettings } from "@/lib/settings";
 import { library, useLibrary } from "@/lib/library";
+import { useAccount } from "@/lib/account";
 import { loadProviders } from "@/app/actions";
 import { Reel } from "./pill-nav";
 import { ProviderLogo } from "./provider-tile";
 
 const ease = [0.16, 1, 0.3, 1] as const;
-const STEPS = 3;
 
 const next = "rounded-full bg-white px-8 py-3.5 text-[15px] font-medium text-black transition-transform active:scale-[0.98]";
 const ghost = "rounded-full px-8 py-3.5 text-[15px] text-white/75 ring-1 ring-white/20 transition-colors hover:bg-white/10";
@@ -25,6 +25,10 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
   const [step, setStep] = useState(0);
   const { region, services } = useSettings();
   const lib = useLibrary();
+  const account = useAccount();
+  // A last step offers an account to anyone who is not signed in (and only where accounts exist at all).
+  const steps = account.enabled && account.loaded && !account.signedIn ? 4 : 3;
+  const last = step === steps - 1;
   const [providers, setProviders] = useState<{ region: string; items: Provider[] } | null>(null);
 
   useEffect(() => {
@@ -35,9 +39,9 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
     };
   }, [region]);
 
-  const finish = () => {
+  const finish = (to = "/") => {
     settings.finishOnboarding();
-    router.push("/");
+    router.push(to);
   };
   const items = providers?.region === region ? providers.items : null;
   const lovedCount = films.filter(({ film }) => lib[film.id]?.rating === "love").length;
@@ -46,6 +50,7 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
     ["Where are you watching from?", "We use this to show what you can stream, rent or buy near you."],
     ["Which services do you have?", "Pick any that apply. You can change this later in My services."],
     ["Pick a few films you love.", "Three or more is plenty. This is how your first recommendations get a taste."],
+    ["Keep your picks.", "Create a free account to keep your library, lists and taste on every device, and get recommendations that keep learning from what you love."],
   ][step];
 
   return (
@@ -56,9 +61,9 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
         </Link>
         <div className="flex items-center gap-8">
           <p className="text-sm tabular-nums text-white/55" aria-live="polite">
-            Step {step + 1} of {STEPS}
+            Step {step + 1} of {steps}
           </p>
-          <button type="button" onClick={finish} className="text-[15px] text-white/60 underline decoration-white/25 underline-offset-4 hover:text-white">
+          <button type="button" onClick={() => finish()} className="text-[15px] text-white/60 underline decoration-white/25 underline-offset-4 hover:text-white">
             Skip for now
           </button>
         </div>
@@ -118,6 +123,18 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
                 </div>
               ))}
 
+            {step === 3 && (
+              <div className="flex max-w-[520px] flex-col gap-3">
+                <button type="button" onClick={() => finish("/sign-up")} className="rounded-full bg-white px-8 py-4 text-lg font-medium text-black transition-transform active:scale-[0.99]">
+                  Create an account
+                </button>
+                <button type="button" onClick={() => finish("/sign-in")} className="rounded-full px-8 py-4 text-lg text-white/85 ring-1 ring-white/20 transition-colors hover:bg-white/10">
+                  I already have an account
+                </button>
+                <p className="mt-3 text-sm font-light text-white/50">Your country, services and picks stay in this browser until you do, and move into your account when you sign up.</p>
+              </div>
+            )}
+
             {step === 2 && (
               <ul className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-5 gap-y-8">
                 {films.map(({ film, moods }) => {
@@ -154,8 +171,8 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
         )}
         <div className="flex items-center gap-6">
           {step === 2 && <p className="text-sm tabular-nums text-white/55">{lovedCount} chosen</p>}
-          <button type="button" onClick={() => (step === STEPS - 1 ? finish() : setStep(step + 1))} className={next}>
-            {step === STEPS - 1 ? (lovedCount ? "Start browsing" : "Skip and browse") : step === 1 && services.length === 0 ? "Skip this step" : "Continue"}
+          <button type="button" onClick={() => (last ? finish() : setStep(step + 1))} className={next}>
+            {last ? (step === 3 ? "Maybe later" : lovedCount ? "Start browsing" : "Skip and browse") : step === 1 && services.length === 0 ? "Skip this step" : "Continue"}
           </button>
         </div>
       </footer>

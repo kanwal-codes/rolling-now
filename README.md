@@ -56,13 +56,13 @@ Tagging uses Claude Haiku 5.5 (about 1,500 input tokens and 140 output tokens pe
 
 ### Accounts
 
-Accounts are ours: email and password, stored in the api's Postgres (`app_user`, passwords only as bcrypt hashes). The api signs a login token (HS256, 30 days) with `AUTH_SECRET` (32+ random characters; set it in the api's environment, and without it sign-up and sign-in answer 503). The web app has `/sign-in` and `/sign-up`, keeps the token in an HTTP-only cookie (`rn_session`) and forwards it to the api from the server; the browser never sees it. Accounts need `API_URL`; without it everything stays in the browser. `POST /api/auth/register` and `POST /api/auth/login` take `{email, password, name?}` and answer `{token, user}`; guessing is limited to 8 wrong passwords per address and email per 15 minutes. There is no email verification or password reset yet (both need an email service).
+Accounts use Supabase Auth (email and password). Supabase keeps the emails and passwords and sends the confirmation and password-reset emails; the api never sees a password. The web app has `/sign-in`, `/sign-up`, `/forgot-password` and `/reset-password`, talks to Supabase from the server, and keeps the login in two HTTP-only cookies (`rn_access`, `rn_refresh`; the access token lasts an hour and is renewed from the refresh token). It forwards the access token to the api, which checks its signature against the project's published keys (`SUPABASE_URL` in the api's environment; without it every `/api/me` call answers 401). A person's id in `app_user` is their Supabase user id, created the first time their token is seen. The web app needs `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (Supabase project settings, API; the publishable key is meant to be public) as well as `API_URL`; without them everything stays in the browser. In the Supabase dashboard, Authentication, URL Configuration: set the Site URL to where the web app runs and add `<site>/**` to the redirect URLs so confirmation and reset links come back to it. Supabase's built-in email sender only delivers to your own team and is rate limited; add your own SMTP (Authentication, SMTP) before real users sign up.
 
 ### Accounts (needs sign-in configured)
 
 When signed in, the web app keeps the browser library, lists and settings in sync with the api (local-first: changes apply instantly and are pushed in the background). Signing out clears the device only.
 
-`/api/me/**` requires the bearer token from sign-in (without `AUTH_SECRET` every `/api/me` call answers 401). `GET /api/me/session` says who the token belongs to. Endpoints: `GET/PATCH /api/me` (profile, country, languages, services, settings), `GET /api/me/library`, `PUT /api/me/titles/movie/{id}` (partial update of saved, watched, verdict, rating, remind), lists under `/api/me/lists`, `POST /api/me/import` (merge what the browser had; never overwrites), `GET /api/me/export`, `POST /api/me/reset-taste`, `DELETE /api/me`. Every request is scoped to the token's user.
+`/api/me/**` requires the Supabase access token from sign-in. `GET /api/me/session` says who the token belongs to. Endpoints: `GET/PATCH /api/me` (profile, country, languages, services, settings), `GET /api/me/library`, `PUT /api/me/titles/movie/{id}` (partial update of saved, watched, verdict, rating, remind), lists under `/api/me/lists`, `POST /api/me/import` (merge what the browser had; never overwrites), `GET /api/me/export`, `POST /api/me/reset-taste`, `DELETE /api/me`. Every request is scoped to the token's user.
 
 ### Personalisation
 
@@ -76,18 +76,13 @@ To make the web app use it, set `API_URL=http://localhost:8080` in `web/.env.loc
 
 ## Shared database (for the team)
 
-The films, their AI tags and their vectors (`movie_embedding`, pgvector) are a Postgres database, not files in git. For a team, keep one hosted Postgres with pgvector (Neon works on the free plan) and have everyone point the api at it:
+The films, their AI tags and their vectors (`movie_embedding`, pgvector) are a Postgres database, not files in git, and so are the accounts' app data (library, lists, taste). The team shares one Supabase project: Postgres, Auth and the rest in one place. In the Supabase dashboard, Connect, copy the **Session pooler** details (host like `aws-0-<region>.pooler.supabase.com`, port 5432, user `postgres.<project-ref>`; the password is the project's database password, Project Settings, Database). Put them in `api/.env.shared` (git-ignored; see `api/.env.example`) and run the api against it:
 
 ```
-# api/.env.shared  (git-ignored; get the values from whoever created the database, never commit them)
-DATABASE_URL=jdbc:postgresql://<host>/<db>?sslmode=require
-DATABASE_USER=<user>
-DATABASE_PASSWORD=<password>
+set -a; . web/.env.local; . api/.env.shared; set +a; java -jar api/target/api-0.0.1-SNAPSHOT.jar
 ```
 
-Run the api against it with `set -a; . web/.env.local; . api/.env.shared; set +a; java -jar api/target/api-0.0.1-SNAPSHOT.jar`.
-
-One person loads it once into an empty database: put the shared `data/catalogue.dump` (about 77 MB, films, tags and vectors, no user data; kept out of git, share it by link) in `data/`, then run `api/dev/restore-db.sh`. Flyway then sees the migrations as already applied. Do experiments (re-tagging, re-embedding, schema changes) on your own local Docker database, not on the shared one.
+One person loads it once into the empty project: enable the extensions in `public` (`create extension vector with schema public; create extension pg_trgm with schema public;`), put the shared `data/catalogue.dump` (about 77 MB: films, tags and vectors, no user data; kept out of git, share it by link) in `data/`, then run `api/dev/restore-db.sh`. The api's migrations then apply the rest (V7 turns on row level security for every table, so Supabase's automatic public REST API cannot read any of it; only the api, connecting as the database owner, can). Do experiments (re-tagging, re-embedding, schema changes) on your own local Docker database, not on the shared one.
 
 ## Run the web app
 

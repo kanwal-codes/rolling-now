@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { currentSession, signOut as signOutAction, type SessionInfo } from "@/app/auth-actions";
+import { adoptSession, currentSession, signOut as signOutAction, type SessionInfo } from "@/app/auth-actions";
 import { library } from "./library";
 import { collections } from "./collections";
 import { settings } from "./settings";
@@ -33,10 +33,25 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => setInfo(await currentSession()), []);
   useEffect(() => {
     let live = true;
+    const hash = window.location.hash;
+    const link = hash.includes("access_token=") ? new URLSearchParams(hash.slice(1)) : null;
+    const access = link?.get("access_token");
+    const refresh = link?.get("refresh_token");
+    if (access && refresh && link?.get("type") === "recovery") {
+      if (window.location.pathname !== "/reset-password") router.replace(`/reset-password${hash}`); // the reset email lands on any page; send it where the form is
+    } else if (access && refresh) {
+      // the confirmation email's link: keep the login it carries, so confirming an account also signs the person in
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      void adoptSession(access, refresh).then(() => currentSession()).then((s) => live && setInfo(s));
+      return () => {
+        live = false;
+      };
+    }
     void currentSession().then((s) => live && setInfo(s));
     return () => {
       live = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, on load
   }, []);
 
   const signOut = useCallback(() => {
