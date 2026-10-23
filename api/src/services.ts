@@ -32,7 +32,7 @@ export function buildServices(cfg: Config, sql: Sql, overrides: { intent?: Inten
   const users = new UserService(sql, catalog, taste);
   const chat = new ChatService(overrides.intent ?? new IntentParser(llm), retrieval, new Explainer(llm), embeddings, catalog, sql, cfg.ranking);
   const people = new PersonContexts(sql, tasteStore, taste);
-  const agent = new ChatAgent(cfg.anthropic, chat, retrieval, catalog, people, sql);
+  const agent = new ChatAgent(cfg.anthropic, chat, retrieval, catalog, people, sql, users);
   const limits = new ChatLimits(cfg.chat.perClientPerDay, cfg.chat.totalPerDay);
   const writer = new CatalogueWriter(sql);
   const sync = new CatalogueSync(tmdb, writer, cfg.regions);

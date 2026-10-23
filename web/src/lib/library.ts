@@ -59,6 +59,8 @@ function update(film: Film, meta: Meta, patch: Partial<Entry>, say?: (next: Entr
 const cur = (film: Film) => store.get()[film.id];
 
 export const library = {
+  /** Sets fields as given, with no toggling: for something decided elsewhere, such as the chat taking in a person's feedback. */
+  apply: (film: Film, patch: Partial<Entry>, meta: Meta = {}) => update(film, meta, patch),
   toggleSaved: (film: Film, meta: Meta = {}) =>
     update(film, meta, { saved: !cur(film)?.saved }, (e) => (e?.saved ? "Added to your watchlist" : "Removed from your watchlist")),
   toggleRemind: (film: Film) =>

@@ -11,16 +11,18 @@ export class TasteStore {
   }
 
   /** Features for the given films. Films that no longer exist are simply absent. */
-  async features(ids: number[]): Promise<Map<number, MovieFeatures>> {
+  /** withEmbedding is off when only the facts are needed: a vector is about 16 KB of text, and ranking a few hundred films would otherwise move megabytes. */
+  async features(ids: number[], withEmbedding = true): Promise<Map<number, MovieFeatures>> {
     const out = new Map<number, MovieFeatures>();
     if (!ids.length) return out;
-    const directors = new Map<number, string[]>();
-    for (const r of await this.sql`select mp.movie_id, p.name from movie_person mp join person p on p.id = mp.person_id where mp.role = 'director' and mp.movie_id = any(${ids}::int[])`) {
-      (directors.get(r.movie_id) ?? directors.set(r.movie_id, []).get(r.movie_id)!).push(r.name);
+    const people = new Map<number, string[]>();
+    for (const r of await this.sql`select mp.movie_id, p.name from movie_person mp join person p on p.id = mp.person_id where (mp.role = 'director' or mp.billing < 3) and mp.movie_id = any(${ids}::int[]) order by mp.role, mp.billing`) {
+      const list = people.get(r.movie_id) ?? people.set(r.movie_id, []).get(r.movie_id)!;
+      if (!list.includes(r.name)) list.push(r.name);
     }
     const rows = await this.sql`
       select m.id, m.original_language, m.genres, t.moods, coalesce(t.confidence, 0) as conf, extract(year from m.release_date)::int as year, m.runtime,
-        coalesce(m.vote_average, 0) as va, coalesce(m.vote_count, 0) as vc, e.embedding::text as emb
+        coalesce(m.vote_average, 0) as va, coalesce(m.vote_count, 0) as vc, ${withEmbedding ? this.sql.unsafe("e.embedding::text") : this.sql.unsafe("null::text")} as emb
       from movie m left join movie_tag t on t.movie_id = m.id left join movie_embedding e on e.movie_id = m.id
       where m.id = any(${ids}::int[])`;
     for (const r of rows) {
@@ -32,13 +34,19 @@ export class TasteStore {
         moodConfidence: r.conf,
         decade: r.year == null ? 0 : Math.floor(r.year / 10) * 10,
         runtime: r.runtime ?? null,
-        directors: directors.get(r.id) ?? [],
+        people: people.get(r.id) ?? [],
         voteAverage: r.va,
         voteCount: r.vc,
         embedding: r.emb ? parseVector(r.emb) : null,
       });
     }
     return out;
+  }
+
+  /** How close each film feels to a taste vector, 0 to 1, worked out by the database so the vectors never travel. Films without an embedding are absent. */
+  async cosines(vector: number[], ids: number[]): Promise<Map<number, number>> {
+    const rows = await this.sql`select movie_id, (1 - (embedding <=> ${vectorLiteral(vector)}::vector))::float8 as cos from movie_embedding where movie_id = any(${ids}::int[])`;
+    return new Map(rows.map((r) => [r.movie_id as number, r.cos as number]));
   }
 
   /** Everything this person has reacted to, as weighted signals. Love +1, Worth it +0.6, saved +0.3, Not for me -0.8. Watched alone counts for nothing. */
@@ -55,6 +63,28 @@ export class TasteStore {
       if (film && r.w !== 0) out.push({ film, weight: r.w, ageDays: r.age });
     }
     return out;
+  }
+
+  /** Films on the watchlist (or reminded), which a "haven't seen" row leaves out. */
+  async saved(user: string): Promise<number[]> {
+    return (await this.sql`select tmdb_id from user_title where user_id = ${user} and media_type = 'movie' and (saved or remind)`).map((r) => r.tmdb_id);
+  }
+
+  /** What people on Rolling Now loved more than they passed on, best first. Empty until enough people have reacted. */
+  async crowdFavourites(limit: number): Promise<number[]> {
+    const rows = await this.sql`
+      select tmdb_id from user_title where media_type = 'movie' and (rating is not null or verdict is not null)
+      group by tmdb_id
+      having count(distinct user_id) filter (where rating = 'love' or verdict >= 2) >= 2
+        and count(*) filter (where rating = 'love' or verdict >= 2) > count(*) filter (where rating = 'pass' or verdict = 0)
+      order by count(*) filter (where rating = 'love' or verdict >= 2) - count(*) filter (where rating = 'pass' or verdict = 0) desc limit ${limit}`;
+    return rows.map((r) => r.tmdb_id);
+  }
+
+  /** The most credited person with this name. */
+  async personId(name: string): Promise<number | null> {
+    const [r] = await this.sql`select p.id from person p where p.name = ${name} order by (select count(*) from movie_person mp where mp.person_id = p.id) desc limit 1`;
+    return r?.id ?? null;
   }
 
   /** Films a feed must never show again: watched, passed, or given Not for me. */

@@ -241,6 +241,47 @@ function Skeleton({ className }: { className: string }) {
   return <div className={`animate-pulse rounded-md bg-white/[0.06] ${className}`} />;
 }
 
+const SHOWN = 7;
+
+/** A row of a few films that ends in a More tile; More opens the whole row as a grid, and Show less folds it back. */
+function FilmRow({ title, reason, films }: { title: string; reason: string; films: Film[] }) {
+  const [open, setOpen] = useState(false);
+  const more = films.length > SHOWN;
+  return (
+    <section>
+      <div className="flex items-baseline justify-between gap-6">
+        <div>
+          <h2 className="text-3xl font-light tracking-tight">{title}</h2>
+          {reason && <p className="mt-2 text-base font-light text-white/50">{reason}</p>}
+        </div>
+        {more && open && (
+          <button type="button" onClick={() => setOpen(false)} className="text-[15px] text-white/60 underline decoration-white/25 underline-offset-4 hover:text-white">
+            Show less
+          </button>
+        )}
+      </div>
+      {open ? (
+        <div className="mt-8 grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-x-5 gap-y-10">
+          {films.map((f) => (
+            <PosterCard key={f.id} film={f} />
+          ))}
+        </div>
+      ) : (
+        <div className="no-scrollbar -mx-2 mt-8 flex gap-5 overflow-x-auto px-2 pb-4 pt-2">
+          {films.slice(0, SHOWN).map((f) => (
+            <PosterCard key={f.id} film={f} />
+          ))}
+          {more && (
+            <button type="button" onClick={() => setOpen(true)} className="grid aspect-[2/3] w-[176px] shrink-0 place-items-center rounded-[14px] bg-white/[0.06] text-[15px] text-white/85 ring-1 ring-white/10 transition-colors hover:bg-white/[0.12]">
+              More
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function FilmView({
   film,
   detail,
@@ -565,20 +606,12 @@ export function FilmView({
           </aside>
         </div>
 
-        {detail && detail.similar.length > 0 && (
-          <section className="mt-28 lg:mt-0">
-            <h2 className="mb-8 text-3xl font-light tracking-tight">More like this</h2>
-            <div className="hidden grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-x-5 gap-y-10 lg:grid">
-              {detail.similar.slice(0, 10).map((f) => (
-                <PosterCard key={f.id} film={f} />
-              ))}
-            </div>
-            <div className="no-scrollbar -mx-2 flex gap-5 overflow-x-auto px-2 pb-4 pt-2 lg:hidden">
-              {detail.similar.map((f) => (
-                <PosterCard key={f.id} film={f} />
-              ))}
-            </div>
-          </section>
+        {detail && (detail.more?.length || detail.similar.length > 0) && (
+          <div className="mt-28 flex flex-col gap-16 lg:mt-0">
+            {(detail.more?.length ? detail.more : [{ id: "like", title: "More like this", reason: "", films: detail.similar }]).map((row) => (
+              <FilmRow key={row.id} title={row.title} reason={row.reason} films={row.films} />
+            ))}
+          </div>
         )}
 
         <p className="mt-20 text-sm font-light text-white/40">

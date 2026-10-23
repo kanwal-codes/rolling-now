@@ -2,6 +2,7 @@ import type { Film } from "./types";
 import type { Criteria } from "./ask-types";
 import type { Entry } from "./library";
 import type { Settings } from "./settings";
+import type { Preferences } from "./preferences";
 
 /** A film the guide chose to show, with its own reason for this person. Mirrors Card in api/src/chat/agent.ts in the api. */
 export type AgentCard = { film: Film; why: string; reasons: string[]; moods: string[]; streamingOn: string[]; onYourServices: boolean; onWatchlist: boolean };
@@ -12,6 +13,8 @@ export type Handlers = {
   onCriteria: (c: Criteria) => void;
   onSuggestions: (chips: string[]) => void;
   onRetract: () => void; // the text so far was only narration before a lookup
+  /** The guide took in what the person said about films it showed; for an account it is already saved, and this applies it on screen. */
+  onFeedback?: (f: { text: string; liked: Film[]; disliked: Film[]; seen: Film[]; prefs: Preferences | null }) => void;
   onError: (message: string) => void;
 };
 
@@ -66,6 +69,7 @@ export async function streamAsk(body: unknown, h: Handlers, signal?: AbortSignal
     else if (event === "criteria") h.onCriteria(d);
     else if (event === "suggestions") h.onSuggestions(d);
     else if (event === "retract") h.onRetract();
+    else if (event === "feedback") h.onFeedback?.(d);
     else if (event === "error") h.onError(d.message);
   };
   try {

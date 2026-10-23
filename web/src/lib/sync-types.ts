@@ -26,5 +26,6 @@ export type LocalSnapshot = {
   settings: { displayName?: string; region?: string; services?: number[]; onboarded?: boolean; languages?: string[]; preferences?: Preferences };
 };
 
-export type FeedSection = { id: string; title: string; reason: string; films: Film[] };
+/** core: Made for you, steady between visits. explore: reshuffles every visit. editorial: what is popular (the catalogue shows those). */
+export type FeedSection = { id: string; title: string; reason: string; films: Film[]; kind?: "core" | "explore" | "editorial" };
 export type Feed = { personalised: boolean; sections: FeedSection[] };

@@ -5,6 +5,8 @@ import type { Verify } from "./auth.ts";
 import { likeEscape } from "./catalog/catalog.ts";
 import { GENRES } from "./chat/criteria.ts";
 import { history, type AgentRequest, type Card, type Sink } from "./chat/agent.ts";
+import { offTopic, REFUSAL_CHIPS } from "./chat/guard.ts";
+import { emptyCriteria } from "./chat/criteria.ts";
 import { HttpError, badRequest, notFound } from "./http.ts";
 import { preferencesOf } from "./personalize/preferences.ts";
 import type { Services } from "./services.ts";
@@ -191,6 +193,15 @@ export function createApp(s: Services, verify: Verify) {
     const last = Array.isArray(b.messages) ? b.messages[b.messages.length - 1] : null;
     if (!last || typeof last.text !== "string" || last.text.trim() === "" || last.text.length > 400) throw new HttpError(400, "the last message must be 1 to 400 characters");
     if (!s.agent.enabled) throw new HttpError(503, "Chat is not configured");
+    const refusal = offTopic(last.text);
+    if (refusal) {
+      // not about films: answered here, without the model and without using up a message
+      return streamSSE(c, async (stream) => {
+        await stream.writeSSE({ event: "text", data: JSON.stringify({ delta: refusal }) });
+        await stream.writeSSE({ event: "suggestions", data: JSON.stringify(REFUSAL_CHIPS) });
+        await stream.writeSSE({ event: "done", data: "{}" });
+      });
+    }
     s.limits.check(clientKey(c));
     // Signed in: the guide reads their saved library and taste from the database. Not one of our tokens: a visitor.
     const sub = c.get("claims")?.sub;
@@ -208,6 +219,7 @@ export function createApp(s: Services, verify: Verify) {
         criteria: (criteria) => send("criteria", criteria),
         suggestions: (chips) => send("suggestions", chips),
         retract: () => send("retract", {}),
+        feedback: (f) => send("feedback", f),
       };
       const abort = new AbortController();
       stream.onAbort(() => abort.abort());
@@ -233,6 +245,8 @@ export function createApp(s: Services, verify: Verify) {
     const b = await chatBody(c);
     if (typeof b.message !== "string" || b.message.trim() === "" || b.message.length > 400) throw new HttpError(400, "message must be 1 to 400 characters");
     if (!s.chat.enabled) throw new HttpError(503, "Chat is not configured");
+    const refusal = offTopic(b.message);
+    if (refusal) return c.json({ criteria: emptyCriteria(), reply: refusal, results: [], clarification: null, notes: [] });
     s.limits.check(clientKey(c));
     return c.json(await s.chat.handle(b));
   });
@@ -257,7 +271,10 @@ export function createApp(s: Services, verify: Verify) {
   app.patch("/api/me", async (c) => c.json(await s.users.updateProfile(await me(c), await body(c))));
 
   /** The personalised homepage: Picked for you and friends once there is enough to go on, editorial sections otherwise. */
-  app.get("/api/me/feed", async (c) => c.json(await s.feed.feed(await me(c), null)));
+  app.get("/api/me/feed", async (c) => {
+    const seed = c.req.query("seed")?.slice(0, 40); // varies the rows that reshuffle; the same seed gives the same feed
+    return c.json(await s.feed.feed(await me(c), null, seed || undefined));
+  });
 
   /** What we think this person likes, with how sure we are, so they can check it and correct it. */
   app.get("/api/me/taste", async (c) => c.json(await s.feed.summary(await me(c))));

@@ -8,7 +8,8 @@ export interface MovieFeatures {
   moodConfidence: number;
   decade: number;
   runtime: number | null;
-  directors: string[];
+  /** Directors and the top-billed cast: the people a person can come to love. */
+  people: string[];
   voteAverage: number;
   voteCount: number;
   embedding: number[] | null;
@@ -20,7 +21,7 @@ export function featureKeys(f: MovieFeatures): string[] {
   f.genres.forEach((g) => out.push(`genres:${g}`));
   f.moods.forEach((m) => out.push(`moods:${m}`));
   if (f.decade > 0) out.push(`decades:${f.decade}s`);
-  f.directors.forEach((d) => out.push(`people:${d}`));
+  f.people.forEach((d) => out.push(`people:${d}`));
   return out;
 }
 

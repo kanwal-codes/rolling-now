@@ -3,7 +3,7 @@ import type { Row, Sql } from "../db.ts";
 import { Builder, nearest, vectorLiteral } from "../db.ts";
 import type { TmdbClient } from "../ingest/tmdb.ts";
 import { GENRE_MOODS, moodsFromGenres, moodsFromTags, TAG_MOODS } from "./moods.ts";
-import type { Availability, Film, FilmDetail, Home, NewFilms, PersonDetail, Provider, Vibe } from "./views.ts";
+import type { Availability, Film, FilmDetail, Home, MoreRow, NewFilms, PersonDetail, Provider, Vibe } from "./views.ts";
 
 const COLS = "m.id, m.title, m.release_date, m.runtime, m.overview, m.tagline, m.poster_path, m.backdrop_path, m.logo_path";
 /** A film is in a mood by its tags when it has them, by its genres otherwise. Needs "left join movie_tag t". */
@@ -95,6 +95,14 @@ export class Catalog {
     const genres: string[] = m.genres ?? [];
     const vibe = await this.vibeOf(id);
     const votes: number = m.vote_count ?? 0;
+    const directors = (await sql`select p.id, p.name from movie_person mp join person p on p.id = mp.person_id where mp.movie_id = ${id} and mp.role = 'director' order by p.name`).map((r) => ({ id: String(r.id), name: r.name as string }));
+    const cast = (await sql`select p.id, p.name, p.profile_path, mp.character from movie_person mp join person p on p.id = mp.person_id where mp.movie_id = ${id} and mp.role = 'cast' order by mp.billing limit 9`).map((r) => ({
+      id: String(r.id),
+      name: r.name as string,
+      role: (r.character ?? "") as string,
+      photo: img(r.profile_path, "w185"),
+    }));
+    const similar = await this.similar(id, genres, m.keywords ?? [], m.original_language);
     return {
       id: f.id,
       title: f.title,
@@ -107,13 +115,8 @@ export class Catalog {
       thumb: f.thumb,
       logo: f.logo,
       genres,
-      directors: (await sql`select p.id, p.name from movie_person mp join person p on p.id = mp.person_id where mp.movie_id = ${id} and mp.role = 'director' order by p.name`).map((r) => ({ id: String(r.id), name: r.name })),
-      cast: (await sql`select p.id, p.name, p.profile_path, mp.character from movie_person mp join person p on p.id = mp.person_id where mp.movie_id = ${id} and mp.role = 'cast' order by mp.billing limit 9`).map((r) => ({
-        id: String(r.id),
-        name: r.name,
-        role: r.character ?? "",
-        photo: img(r.profile_path, "w185"),
-      })),
+      directors,
+      cast,
       score: votes > 0 ? Math.round((m.vote_average ?? 0) * 10) / 10 : null,
       votes: votes > 0 ? votes : null,
       certification: certification(m.certifications),
@@ -121,10 +124,51 @@ export class Catalog {
       language: languageName(m.original_language),
       countries: m.countries ?? [],
       moods: vibe ? moodsFromTags(vibe.moods) : moodsFromGenres(genres),
-      similar: await this.similar(id, genres, m.keywords ?? [], m.original_language),
+      similar,
+      more: await this.moreRows(id, genres, m.original_language, similar, directors[0], cast[0]),
       availability: await this.availability(id),
       vibe,
     };
+  }
+
+  /**
+   * What to watch after this film, in rows: films like it by feel, films that share its genres (and the mix of its two main ones), more from its director and its
+   * lead, and one row that is deliberately unlike it. A film shows up in one row only. Rows with fewer than four films are left out.
+   */
+  private async moreRows(id: number, genres: string[], language: string, similar: Film[], director?: { id: string; name: string }, lead?: { id: string; name: string }): Promise<MoreRow[]> {
+    const { sql } = this;
+    const q = (text: string, params: unknown[]) => sql.unsafe(text, params as any[]).then((rows) => rows.map((r) => film(r)));
+    const where = "m.id <> $1 and m.poster_path is not null and m.release_date <= current_date";
+    const byGenre = (gs: string[]) => q(`select ${COLS} from movie m where ${where} and m.vote_count >= 500 and m.genres @> $2::text[] order by (m.original_language = $3) desc, m.popularity desc nulls last limit 30`, [id, gs, language]);
+    const byPerson = (person: string) => q(`select ${COLS} from movie_person mp join movie m on m.id = mp.movie_id where ${where} and mp.person_id = $2 group by m.id order by m.popularity desc nulls last limit 30`, [id, Number(person)]);
+    const [g1, g2] = genres;
+    const [mix, first, second, byDirector, byLead, different] = await Promise.all([
+      g1 && g2 ? byGenre([g1, g2]) : Promise.resolve([]),
+      g1 ? byGenre([g1]) : Promise.resolve([]),
+      genres[1] ? byGenre([genres[1]]) : Promise.resolve([]),
+      director ? byPerson(director.id) : Promise.resolve([]),
+      lead ? byPerson(lead.id) : Promise.resolve([]),
+      genres.length ? q(`select ${COLS} from movie m where ${where} and m.vote_count >= 3000 and m.vote_average >= 7.8 and not (m.genres && $2::text[]) order by md5(m.id::text || $1::text) limit 30`, [id, genres]) : Promise.resolve([]),
+    ]);
+    const lower = (g: string) => g.toLowerCase();
+    const rows: MoreRow[] = [
+      { id: "like", title: "More like this", reason: "Close in feel", films: similar },
+      { id: "mix", title: g1 && g2 ? `More ${lower(g1)} and ${lower(g2)}` : "", reason: g1 && g2 ? `Films that are both ${lower(g1)} and ${lower(g2)}` : "", films: mix },
+      { id: "genre-1", title: g1 ? `More ${lower(g1)}` : "", reason: g1 ? `Popular ${lower(g1)} films` : "", films: first },
+      { id: "genre-2", title: g2 ? `More ${lower(g2)}` : "", reason: g2 ? `Popular ${lower(g2)} films` : "", films: second },
+      { id: "director", title: director ? `More from ${director.name}` : "", reason: director ? `Also directed by ${director.name}` : "", films: byDirector },
+      { id: "lead", title: lead ? `More with ${lead.name}` : "", reason: lead ? `${lead.name} in other films` : "", films: byLead },
+      { id: "different", title: "Something completely different", reason: genres.length ? `Nothing like ${genres.map(lower).join(", ")}, but loved` : "Loved by a lot of people", films: different },
+    ];
+    const used = new Set<string>([String(id)]);
+    const out: MoreRow[] = [];
+    for (const r of rows) {
+      const films = r.films.filter((f) => !used.has(f.id)).slice(0, r.id === "like" ? 10 : 20);
+      if (films.length < 4 || !r.title) continue;
+      films.forEach((f) => used.add(f.id));
+      out.push({ ...r, films });
+    }
+    return out;
   }
 
   private async vibeOf(id: number): Promise<Vibe | null> {

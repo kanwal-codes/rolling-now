@@ -57,7 +57,7 @@ describe("feed", () => {
     expect(ids).not.toContain("1007");
     expect(ids).not.toContain("2001");
     expect(new Set(ids).size).toBe(ids.length);
-    expect(feed.sections.length).toBeLessThanOrEqual(8);
+    expect(feed.sections.length).toBeLessThanOrEqual(12);
   });
 
   it("a section 'because you loved' a film is built from that film's neighbours", async () => {
@@ -117,6 +117,38 @@ describe("feed", () => {
     expect(feed.personalised).toBe(true);
     expect(feed.sections[0].id).toBe("liked-Comedy");
     expect(allIds(feed).every((id) => id.startsWith("1"))).toBe(true); // the horror is avoided everywhere
+  });
+
+  it("rows are marked as Made for you (steady), explore (reshuffles) or editorial, and a seed makes the explore rows repeatable", async () => {
+    for (let i = 1; i <= 6; i++) await react(U, 1000 + i, { rating: "love" });
+    const a = (await get("/api/me/feed?seed=one", U)).json;
+    const b = (await get("/api/me/feed?seed=one", U)).json;
+    expect(b).toEqual(a);
+    expect(a.sections[0]).toMatchObject({ id: "for-you", kind: "core" });
+    expect(a.sections.some((x: any) => x.kind === "explore")).toBe(true);
+    const core = (f: any) => f.sections.filter((x: any) => x.kind === "core").map((x: any) => [x.id, x.films.map((y: any) => y.id)]);
+    expect(core((await get("/api/me/feed?seed=two", U)).json)).toEqual(core(a)); // Made for you stays put between visits
+  });
+
+  it("the 'haven't watched' row leaves out the watchlist as well as what was seen", async () => {
+    for (let i = 1; i <= 6; i++) await react(U, 1000 + i, { rating: "love" });
+    await react(U, 1020, { saved: true });
+    await react(U, 1021, { watched: true });
+    const feed = (await get("/api/me/feed?seed=x", U)).json;
+    const unseen = feed.sections.find((x: any) => x.id === "unseen");
+    expect(unseen.kind).toBe("explore");
+    const ids = unseen.films.map((f: any) => f.id);
+    expect(ids).not.toContain("1020");
+    expect(ids).not.toContain("1021");
+    expect(ids.some((id: string) => ["1001", "1002", "1003", "1004", "1005", "1006"].includes(id))).toBe(false); // already loved
+  });
+
+  it("what a person keeps turning away from is learned and left out of every row", async () => {
+    for (let i = 1; i <= 6; i++) await react(U, 1000 + i, { rating: "love" });
+    for (let i = 1; i <= 6; i++) await react(U, 2000 + i, { rating: "pass" });
+    const ids = allIds((await get("/api/me/feed?seed=x", U)).json);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(ids.some((id) => id.startsWith("2"))).toBe(false); // the horror is gone, not just the six they passed on
   });
 
   it("a visitor's browser preferences give the same rows without an account", async () => {

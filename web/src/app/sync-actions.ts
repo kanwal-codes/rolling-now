@@ -48,7 +48,7 @@ export async function removeFromListRemote(listId: string, filmId: string): Prom
 }
 
 /** The personalised feed for the signed-in person, or null (not signed in, api down). */
-export async function loadFeed(): Promise<Feed | null> {
-  const res = await userApi<Feed>("GET", "/api/me/feed");
+export async function loadFeed(seed?: string): Promise<Feed | null> {
+  const res = await userApi<Feed>("GET", `/api/me/feed${seed ? `?seed=${encodeURIComponent(seed)}` : ""}`);
   return res.ok ? res.data : null;
 }

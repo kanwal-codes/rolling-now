@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { K, featureScore, learn, reasons, top, unlocked, type MovieFeatures, type Signal } from "../src/personalize/taste.ts";
 
 const film = (id: number, lang: string, genres: string[], moods: string[], ...emb: number[]): MovieFeatures => ({
-  id, language: lang, genres, moods, moodConfidence: 0.8, decade: 2010, runtime: 100, directors: [`Dir ${id}`], voteAverage: 7.5, voteCount: 1000, embedding: emb.length ? emb : null,
+  id, language: lang, genres, moods, moodConfidence: 0.8, decade: 2010, runtime: 100, people: [`Dir ${id}`], voteAverage: 7.5, voteCount: 1000, embedding: emb.length ? emb : null,
 });
 const many = (n: number, weight: number, ageDays: number, genres: string[], lang: string): Signal[] => Array.from({ length: n }, (_, i) => ({ film: film(i, lang, genres, ["funny"]), weight, ageDays }));
 const feat = (t: ReturnType<typeof learn>, key: string) => t.features.get(key) ?? { affinity: 0.5, confidence: 0 };

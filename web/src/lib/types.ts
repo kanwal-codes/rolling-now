@@ -84,6 +84,8 @@ export type FilmDetail = Film & {
   countries: string[];
   moods: MoodKey[];
   similar: Film[];
+  /** The rows under the film (more like it, its genres, its director, something different), each film once. Older data has only similar. */
+  more?: { id: string; title: string; reason: string; films: Film[] }[];
   availability: Record<string, RegionAvailability>;
   vibe?: Vibe | null;
 };

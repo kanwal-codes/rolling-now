@@ -189,7 +189,7 @@ const featuresOf = (x: Candidate): MovieFeatures => ({
   moodConfidence: x.confidence,
   decade: Math.trunc(x.year / 10) * 10,
   runtime: x.runtime,
-  directors: [],
+  people: [],
   voteAverage: x.voteAverage,
   voteCount: x.voteCount,
   embedding: null,

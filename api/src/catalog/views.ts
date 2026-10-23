@@ -63,6 +63,14 @@ export interface Vibe {
   confidence: number;
 }
 
+/** A row of films on a film's page: more like it, more of its genres, more from its director or lead, and one that is deliberately different. */
+export interface MoreRow {
+  id: string;
+  title: string;
+  reason: string;
+  films: Film[];
+}
+
 export interface FilmDetail {
   id: string;
   title: string;
@@ -85,6 +93,8 @@ export interface FilmDetail {
   countries: string[];
   moods: string[];
   similar: Film[];
+  /** All the rows under the film, "More like this" first. Each film appears once across them. */
+  more: MoreRow[];
   availability: Record<string, Availability>;
   vibe: Vibe | null;
 }

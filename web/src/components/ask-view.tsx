@@ -8,7 +8,8 @@ import { askCriteria, askMessage } from "@/app/actions";
 import { emptyCriteria, uiMoods, type AskError, type AskResponse, type AskResult, type Criteria } from "@/lib/ask-types";
 import { askPerson, streamAsk, type AgentCard } from "@/lib/ask-stream";
 import { library, useLibrary } from "@/lib/library";
-import { useSettings } from "@/lib/settings";
+import { settings as settingsStore, useSettings } from "@/lib/settings";
+import { toast } from "@/lib/toast";
 import { flyFrom, preloadFilm } from "@/lib/fly";
 import { useFilmOpener } from "./film-provider";
 import { PopIcon } from "./pop-icon";
@@ -172,6 +173,14 @@ export function AskView() {
         onCriteria: setCriteria,
         onSuggestions: setChips,
         onRetract: () => say(() => ""),
+        onFeedback: (f) => {
+          // already saved in the account by the guide; this brings the screen up to date, and the library's own sync sends the same state again harmlessly
+          f.liked.forEach((film) => library.apply(film, { rating: "love" }));
+          f.disliked.forEach((film) => library.apply(film, { rating: "pass" }));
+          f.seen.forEach((film) => library.apply(film, { watched: true }));
+          if (f.prefs) settingsStore.setPrefs(f.prefs);
+          toast({ key: "chat-feedback", text: f.text });
+        },
         onError: (e) => say((t) => (t ? `${t}\n\n${e}` : e)),
       },
       ctl.signal,

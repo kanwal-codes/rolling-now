@@ -84,6 +84,7 @@ function FilmOverlay({
       {/* When the picture is flying home, the page's own content steps aside at once so only the picture is left. */}
       <motion.div ref={scroller} className="absolute inset-0 z-10 overflow-y-auto overflow-x-hidden" animate={{ opacity: closing ? 0 : 1 }} transition={{ duration: closing ? 0.15 : 0 }}>
         <FilmView
+          key={film.id}
           film={film}
           detail={detail}
           layoutId={origin === "thumb" ? `thumb-${film.id}` : undefined}
@@ -105,6 +106,7 @@ export function FilmProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
 
   const pushed = useRef(false);
+  const stack = useRef<Film[]>([]); // the films opened one from another, oldest first, so Back steps back through them
   const openedRef = useRef<Opened | null>(null);
   const origin = useRef<Fly | null>(null); // the card the film grew from, hidden while its picture is away
   const scrollY = useRef(0); // where the page was when the film opened, put back when it closes
@@ -122,6 +124,7 @@ export function FilmProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const finish = useCallback(() => {
+    stack.current = [];
     showCard();
     setFlying(null);
     setOpened(null);
@@ -149,6 +152,7 @@ export function FilmProvider({ children }: { children: ReactNode }) {
   const open = useCallback(
     (film: Film, o?: Origin) => {
       if (!pushed.current) {
+        stack.current = [film];
         scrollY.current = window.scrollY;
         window.history.pushState({ film: film.id }, "", `/film/${film.id}`);
         pushed.current = true;
@@ -165,14 +169,23 @@ export function FilmProvider({ children }: { children: ReactNode }) {
           setOpened({ film, origin: o === "thumb" ? "thumb" : undefined, lead: 0 });
         }
       } else {
-        // Another film from inside the page: the card we grew from no longer matches what is on screen.
-        window.history.replaceState({ film: film.id }, "", `/film/${film.id}`);
-        showCard();
-        setFlying(null);
-        setOpened({ film, lead: 0 });
+        // Another film from inside the page: it opens the same way, and Back returns to the film we were on. The page behind keeps the card the first film grew from.
+        window.history.pushState({ film: film.id }, "", `/film/${film.id}`);
+        stack.current.push(film);
+        setClosing(false);
+        let resolve: () => void = () => {};
+        heroReady.current = { promise: new Promise<void>((r) => (resolve = r)), resolve: () => resolve() };
+        if (o && o !== "thumb" && !reduce) {
+          o.el.style.visibility = "hidden"; // it is part of the page that is about to be replaced
+          setFlying({ film, fly: o, dir: "open" });
+          setOpened({ film, lead: LEAD });
+        } else {
+          setFlying(null);
+          setOpened({ film, lead: 0 });
+        }
       }
     },
-    [reduce, showCard],
+    [reduce],
   );
 
   const close = useCallback(() => {
@@ -184,6 +197,7 @@ export function FilmProvider({ children }: { children: ReactNode }) {
   const go = useCallback(
     (href: string) => {
       pushed.current = false;
+      stack.current = [];
       showCard();
       setFlying(null);
       setOpened(null);
@@ -194,9 +208,27 @@ export function FilmProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onPop = () => {
-      if (!window.location.pathname.startsWith("/film/")) {
+      const path = window.location.pathname;
+      if (!path.startsWith("/film/")) {
         pushed.current = false;
+        stack.current = [];
         beginClose();
+        return;
+      }
+      if (!pushed.current) return; // a film page opened straight from a link is the route's own business
+      // Back (or forward) between films opened one from another
+      const id = path.slice("/film/".length);
+      const st = stack.current;
+      if (st.length > 1 && st[st.length - 2].id === id) {
+        st.pop();
+        setFlying(null);
+        setOpened({ film: st[st.length - 1], lead: 0 });
+      } else if (st[st.length - 1]?.id !== id) {
+        void loadFilm(id).then((d) => {
+          if (!d) return;
+          stack.current.push(d);
+          setOpened({ film: d, lead: 0 });
+        });
       }
     };
     window.addEventListener("popstate", onPop);

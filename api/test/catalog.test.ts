@@ -83,6 +83,21 @@ describe("catalogue api", () => {
     expect(ids((await get("/api/new?region=CA&providers=73")).json.landed)).toEqual(["1003"]);
   });
 
+  it("under a film come rows for its genres, its mix of genres and one that is unlike it, each film once", async () => {
+    for (let i = 1; i <= 20; i++) await put(t.services, movie(2000 + i, `Rom Com ${i}`, "en", "2020-01-01", 100, "35:Comedy,10749:Romance", 100 - i, 800 + i, 7.0));
+    for (let i = 1; i <= 6; i++) await put(t.services, movie(3000 + i, `Great Drama ${i}`, "en", "2010-01-01", 120, "18:Drama", 50 - i, 5000, 8.4));
+    const d = (await get("/api/movies/2001")).json;
+    const rows = d.more as { id: string; title: string; films: { id: string }[] }[];
+    expect(rows.map((r) => r.id)).toEqual(expect.arrayContaining(["like", "mix", "different"]));
+    expect(rows.find((r) => r.id === "mix")!.title).toBe("More comedy and romance");
+    const all = rows.flatMap((r) => r.films.map((f) => f.id));
+    expect(new Set(all).size).toBe(all.length); // no film in two rows
+    expect(all).not.toContain("2001"); // and never the film itself
+    const different = rows.find((r) => r.id === "different")!.films.map((f) => f.id);
+    expect(different.every((id) => id.startsWith("3"))).toBe(true); // shares no genre with it
+    for (const r of rows) expect(r.films.length).toBeGreaterThanOrEqual(4);
+  });
+
   it("a person shows their films with their role", async () => {
     const d = (await get("/api/people/10010")).json;
     expect([d.name, d.known, d.films.length, d.films[0].id, d.films[0].job]).toEqual(["Director 1001", "Directing", 1, "1001", "Director"]);
