@@ -7,6 +7,7 @@ import { VERDICTS, library, useLibrary, type Entry } from "@/lib/library";
 import { shortDate } from "@/lib/dates";
 import { ListsView } from "./lists-view";
 import { MOODS } from "@/lib/types";
+import { useAccount } from "@/lib/account";
 import { PosterCard } from "./poster-card";
 import { ConfirmDialog } from "./confirm-dialog";
 
@@ -112,6 +113,28 @@ export function LibraryView() {
     { key: "taste", label: "Taste" },
   ];
   const shown = entries.filter((e) => (tab === "watchlist" ? e.saved : tab === "reminders" ? e.remind : tab === "loved" ? e.rating === "love" : tab === "watched" ? e.watched : false));
+
+  const account = useAccount();
+  // The library is kept in an account; without one there is nothing to keep, so offer the way in instead of empty tabs.
+  if (account.enabled && account.loaded && !account.signedIn) {
+    return (
+      <main className="mx-auto min-h-[100dvh] max-w-[1600px] px-10 pb-32 pt-40 lg:px-16">
+        <h1 className="text-6xl font-extralight tracking-tight">Library</h1>
+        <div className="max-w-[48ch] py-16">
+          <p className="text-4xl font-extralight leading-tight tracking-tight text-white/80">Sign in to keep your library.</p>
+          <p className="mt-4 text-lg font-light text-white/50">Your watchlist, lists, loves and ratings are saved to your account, so they follow you to any device and make your picks fit you better.</p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link href="/sign-up" className="rounded-full bg-white px-7 py-3 text-[15px] font-medium text-black transition-transform active:scale-[0.98]">
+              Create an account
+            </Link>
+            <Link href="/sign-in" className="rounded-full px-7 py-3 text-[15px] text-white/85 ring-1 ring-white/20 hover:bg-white/10">
+              Sign in
+            </Link>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto min-h-[100dvh] max-w-[1600px] px-10 pb-32 pt-40 lg:px-16">

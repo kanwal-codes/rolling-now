@@ -83,8 +83,11 @@ export function ListsView() {
         onSubmit={(e) => {
           e.preventDefault();
           if (name.trim()) {
-            setOpenId(collections.create(name));
-            setName("");
+            const made = collections.create(name);
+            if (made) {
+              setOpenId(made);
+              setName("");
+            }
           }
         }}
         className="flex aspect-[4/3] flex-col justify-between rounded-[14px] p-6 ring-1 ring-dashed ring-white/25 focus-within:ring-white/70"

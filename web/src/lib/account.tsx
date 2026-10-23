@@ -3,10 +3,12 @@
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { adoptSession, currentSession, signOut as signOutAction, type SessionInfo } from "@/app/auth-actions";
+import { gate } from "./gate";
 import { library } from "./library";
 import { collections } from "./collections";
 import { settings } from "./settings";
 import { suspendSync } from "./sync-state";
+import { SignInPrompt } from "@/components/sign-in-prompt";
 
 /** Who is using the app. When accounts are not available, {@code enabled} is false and everything stays local to the browser. */
 export type Account = {
@@ -71,5 +73,12 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     () => ({ enabled: !!info?.enabled, loaded: info !== null, signedIn: !!info?.signedIn, userId: info?.id, name: info?.name, email: info?.email, signOut, refresh }),
     [info, signOut, refresh],
   );
-  return <Context value={value}>{children}</Context>;
+  // Until we know who is signed in nothing is blocked; after that, only a signed-in person (or a copy without accounts) may save and rate.
+  useEffect(() => gate.set(!value.enabled || !value.loaded || value.signedIn), [value.enabled, value.loaded, value.signedIn]);
+  return (
+    <Context value={value}>
+      {children}
+      <SignInPrompt />
+    </Context>
+  );
 }

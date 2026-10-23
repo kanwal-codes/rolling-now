@@ -29,7 +29,11 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
   const lib = useLibrary();
   const account = useAccount();
   // A last step offers an account to anyone who is not signed in (and only where accounts exist at all).
-  const steps = account.enabled && account.loaded && !account.signedIn ? 5 : 4;
+  const signedOut = account.enabled && account.loaded && !account.signedIn;
+  // Loving films is saved to an account, so a signed-out visitor is not asked to pick films; they are offered the account instead.
+  const kinds = [0, 1, ...(signedOut ? [] : [2]), 3, ...(signedOut ? [4] : [])];
+  const steps = kinds.length;
+  const kind = kinds[Math.min(step, steps - 1)];
   const last = step === steps - 1;
   const prefs = usePreferences();
   const [genres, setGenres] = useState<string[]>([]);
@@ -60,7 +64,7 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
     ["Pick a few films you love.", "Three or more is plenty. This is how your first recommendations get a taste."],
     ["What should we skip?", "Tap anything you would rather not see, and pick how far back films may go. You can change this any time in Your taste."],
     ["Keep your picks.", "Create a free account to keep your library, lists and taste on every device, and get recommendations that keep learning from what you love."],
-  ][step];
+  ][kind];
 
   return (
     <div className="mx-auto flex min-h-[100dvh] max-w-[1280px] flex-col px-10 py-10 lg:px-16">
@@ -91,7 +95,7 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
           <p className="mt-5 max-w-[52ch] text-xl font-light leading-relaxed text-white/65">{heading[1]}</p>
 
           <div className="mt-14">
-            {step === 0 && (
+            {kind === 0 && (
               <div role="radiogroup" aria-label="Country" className="flex flex-wrap gap-3">
                 {REGIONS.map((r) => (
                   <button
@@ -108,7 +112,7 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
               </div>
             )}
 
-            {step === 1 &&
+            {kind === 1 &&
               (items ? (
                 <ul className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
                   {items.slice(0, 18).map((p) => {
@@ -132,7 +136,7 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
                 </div>
               ))}
 
-            {step === 4 && (
+            {kind === 4 && (
               <div className="flex max-w-[520px] flex-col gap-3">
                 <button type="button" onClick={() => finish("/sign-up")} className="rounded-full bg-white px-8 py-4 text-lg font-medium text-black transition-transform active:scale-[0.99]">
                   Create an account
@@ -144,7 +148,7 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
               </div>
             )}
 
-            {step === 3 && (
+            {kind === 3 && (
               <div className="flex flex-col gap-10">
                 <div className="flex flex-wrap gap-2">
                   {genres.map((g) => {
@@ -166,7 +170,7 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
               </div>
             )}
 
-            {step === 2 && (
+            {kind === 2 && (
               <ul className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-5 gap-y-8">
                 {films.map(({ film, moods }) => {
                   const on = lib[film.id]?.rating === "love";
@@ -201,9 +205,9 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
           <span />
         )}
         <div className="flex items-center gap-6">
-          {step === 2 && <p className="text-sm tabular-nums text-white/55">{lovedCount} chosen</p>}
+          {kind === 2 && <p className="text-sm tabular-nums text-white/55">{lovedCount} chosen</p>}
           <button type="button" onClick={() => (last ? finish() : setStep(step + 1))} className={next}>
-            {last ? (step === 4 ? "Maybe later" : "Start browsing") : step === 1 && services.length === 0 ? "Skip this step" : "Continue"}
+            {last ? (kind === 4 ? "Maybe later" : "Start browsing") : kind === 1 && services.length === 0 ? "Skip this step" : "Continue"}
           </button>
         </div>
       </footer>

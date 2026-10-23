@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { MagnifyingGlass, X } from "@phosphor-icons/react";
+import { BackButton } from "./back-button";
 import { ProfileMenu } from "./profile-menu";
 
 const items = [
@@ -13,6 +14,9 @@ const items = [
   { label: "Ask", href: "/ask" },
   { label: "Library", href: "/library" },
 ];
+
+/** Pages you go into and come back out of (settings, a person) show only a back button; the main row with the logo, the tabs and the account stays on the main pages. */
+const INNER = ["/services", "/settings", "/profile", "/preferences", "/taste", "/person"];
 
 const glass = "bg-black/40 backdrop-blur-xl ring-1 ring-white/10";
 const round = "grid size-11 place-items-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white";
@@ -36,7 +40,6 @@ export function Reel({ className }: { className?: string }) {
 export function PillNav() {
   const path = usePathname();
   const searching = path.startsWith("/search");
-  const detail = path.startsWith("/person/"); // a person's page is a detail page like a film's: no bar, just a Back button
   const router = useRouter();
   const reduce = useReducedMotion();
   const [open, setOpen] = useState(false);
@@ -47,9 +50,11 @@ export function PillNav() {
     setQ("");
     requestAnimationFrame(() => trigger.current?.focus());
   };
+  const inner = INNER.some((p) => path === p || path.startsWith(`${p}/`));
   const fade = { initial: reduce ? false : { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.25, delay: 0.12 } } as const;
+  if (inner) return <BackButton />;
   return (
-    <header inert={detail} className={`pointer-events-none fixed inset-x-0 top-4 z-50 px-3 sm:top-6 sm:px-10 transition-[opacity,transform,visibility] duration-300 ease-out ${detail ? "invisible -translate-y-6 opacity-0" : ""} in-data-[tabs-stuck=true]:invisible in-data-[tabs-stuck=true]:-translate-y-6 in-data-[tabs-stuck=true]:opacity-0 in-data-[film-open=true]:invisible in-data-[film-open=true]:opacity-0 motion-reduce:transition-none`}>
+    <header className={`pointer-events-none fixed inset-x-0 top-4 z-50 px-3 sm:top-6 sm:px-10 transition-[opacity,transform,visibility] duration-300 ease-out in-data-[tabs-stuck=true]:invisible in-data-[tabs-stuck=true]:-translate-y-6 in-data-[tabs-stuck=true]:opacity-0 in-data-[film-open=true]:invisible in-data-[film-open=true]:opacity-0 motion-reduce:transition-none`}>
       <div className="mx-auto grid max-w-[1600px] grid-cols-[1fr_auto] items-center sm:grid-cols-[1fr_auto_1fr]">
         <Link
           href="/"

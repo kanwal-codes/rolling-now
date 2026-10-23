@@ -2,6 +2,7 @@
 
 import type { Film, MoodKey } from "./types";
 import { createStore } from "./store";
+import { gate } from "./gate";
 import { toast } from "./toast";
 
 export const VERDICTS = ["Not for me", "Fine", "Worth it", "Unforgettable"] as const;
@@ -24,6 +25,7 @@ export type Meta = { moods?: MoodKey[]; directors?: string[] };
 const store = createStore<Record<string, Entry>>("rolling-now.library", {});
 
 function update(film: Film, meta: Meta, patch: Partial<Entry>, say?: (next: Entry | undefined) => string) {
+  if (!gate.pass()) return; // a signed-out visitor is asked to sign in instead
   const state = store.get();
   const cur = state[film.id];
   const merged: Entry = {

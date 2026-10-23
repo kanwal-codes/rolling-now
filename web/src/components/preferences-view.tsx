@@ -5,7 +5,6 @@ import { MagnifyingGlass, X } from "@phosphor-icons/react";
 import { settings, usePreferences, useSettings } from "@/lib/settings";
 import { ERAS, LENGTHS, RATINGS, hasPreferences } from "@/lib/preferences";
 import { loadPreferenceOptions, searchPeople, type PersonHit } from "@/app/actions";
-import { BackButton } from "./back-button";
 
 const LANGUAGES = [
   { code: "en", name: "English" },
@@ -110,7 +109,6 @@ export function PreferencesView() {
 
   return (
     <main className="mx-auto min-h-[100dvh] max-w-[860px] px-10 pb-32 pt-40">
-      <BackButton fallback="/" />
       <h1 className="text-6xl font-extralight tracking-tight">Your taste</h1>
       <p className="mt-5 max-w-[56ch] text-xl font-light leading-relaxed text-white/70">
         Tell us what you like and what to leave out. It shapes Made for you, Ask and your home rows straight away, next to what we learn as you rate films.
