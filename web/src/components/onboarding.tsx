@@ -7,12 +7,14 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check } from "@phosphor-icons/react";
 import { REGIONS, type Film, type MoodKey, type Provider } from "@/lib/types";
-import { settings, useSettings } from "@/lib/settings";
+import { settings, usePreferences, useSettings } from "@/lib/settings";
+import { ERAS } from "@/lib/preferences";
 import { library, useLibrary } from "@/lib/library";
 import { useAccount } from "@/lib/account";
-import { loadProviders } from "@/app/actions";
+import { loadPreferenceOptions, loadProviders } from "@/app/actions";
 import { Reel } from "./pill-nav";
 import { ProviderLogo } from "./provider-tile";
+import { chip } from "./preferences-view";
 
 const ease = [0.16, 1, 0.3, 1] as const;
 
@@ -27,8 +29,10 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
   const lib = useLibrary();
   const account = useAccount();
   // A last step offers an account to anyone who is not signed in (and only where accounts exist at all).
-  const steps = account.enabled && account.loaded && !account.signedIn ? 4 : 3;
+  const steps = account.enabled && account.loaded && !account.signedIn ? 5 : 4;
   const last = step === steps - 1;
+  const prefs = usePreferences();
+  const [genres, setGenres] = useState<string[]>([]);
   const [providers, setProviders] = useState<{ region: string; items: Provider[] } | null>(null);
 
   useEffect(() => {
@@ -38,6 +42,10 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
       live = false;
     };
   }, [region]);
+
+  useEffect(() => {
+    loadPreferenceOptions().then((o) => setGenres(o.genres));
+  }, []);
 
   const finish = (to = "/") => {
     settings.finishOnboarding();
@@ -50,6 +58,7 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
     ["Where are you watching from?", "We use this to show what you can stream, rent or buy near you."],
     ["Which services do you have?", "Pick any that apply. You can change this later in My services."],
     ["Pick a few films you love.", "Three or more is plenty. This is how your first recommendations get a taste."],
+    ["What should we skip?", "Tap anything you would rather not see, and pick how far back films may go. You can change this any time in Your taste."],
     ["Keep your picks.", "Create a free account to keep your library, lists and taste on every device, and get recommendations that keep learning from what you love."],
   ][step];
 
@@ -123,7 +132,7 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
                 </div>
               ))}
 
-            {step === 3 && (
+            {step === 4 && (
               <div className="flex max-w-[520px] flex-col gap-3">
                 <button type="button" onClick={() => finish("/sign-up")} className="rounded-full bg-white px-8 py-4 text-lg font-medium text-black transition-transform active:scale-[0.99]">
                   Create an account
@@ -132,6 +141,28 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
                   I already have an account
                 </button>
                 <p className="mt-3 text-sm font-light text-white/50">Your country, services and picks stay in this browser until you do, and move into your account when you sign up.</p>
+              </div>
+            )}
+
+            {step === 3 && (
+              <div className="flex flex-col gap-10">
+                <div className="flex flex-wrap gap-2">
+                  {genres.map((g) => {
+                    const on = prefs.avoidGenres.includes(g);
+                    return (
+                      <button key={g} type="button" aria-pressed={on} onClick={() => settings.setPrefs({ avoidGenres: on ? prefs.avoidGenres.filter((x) => x !== g) : [...prefs.avoidGenres, g], likeGenres: prefs.likeGenres.filter((x) => x !== g) })} className={chip(on, "avoid")}>
+                        {g}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div role="radiogroup" aria-label="Era" className="flex flex-wrap gap-2">
+                  {ERAS.map((e) => (
+                    <button key={e.label} type="button" role="radio" aria-checked={e.value === prefs.yearMin} onClick={() => settings.setPrefs({ yearMin: e.value })} className={chip(e.value === prefs.yearMin)}>
+                      {e.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 
@@ -172,7 +203,7 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
         <div className="flex items-center gap-6">
           {step === 2 && <p className="text-sm tabular-nums text-white/55">{lovedCount} chosen</p>}
           <button type="button" onClick={() => (last ? finish() : setStep(step + 1))} className={next}>
-            {last ? (step === 3 ? "Maybe later" : lovedCount ? "Start browsing" : "Skip and browse") : step === 1 && services.length === 0 ? "Skip this step" : "Continue"}
+            {last ? (step === 4 ? "Maybe later" : "Start browsing") : step === 1 && services.length === 0 ? "Skip this step" : "Continue"}
           </button>
         </div>
       </footer>

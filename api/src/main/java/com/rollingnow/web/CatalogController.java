@@ -36,6 +36,15 @@ class CatalogController {
 		return feed.feed(null, langs);
 	}
 
+	/** For a visitor who set preferences in their browser: rows built from them (and the films they have already seen are left out). */
+	@org.springframework.web.bind.annotation.PostMapping("/feed")
+	FeedService.Feed visitorFeed(@org.springframework.web.bind.annotation.RequestBody java.util.Map<String, Object> body) {
+		var langs = body.get("languages") instanceof List<?> l ? l.stream().filter(x -> "hi".equals(x) || "en".equals(x)).map(String::valueOf).toList() : List.<String>of();
+		var seen = body.get("seen") instanceof List<?> l ? l.stream().filter(x -> x instanceof Number).map(x -> ((Number) x).intValue()).limit(2000).toList() : List.<Integer>of();
+		var prefs = com.rollingnow.personalize.Preferences.of(body.get("preferences") instanceof java.util.Map<?, ?> m ? m : java.util.Map.of());
+		return feed.forVisitor(prefs, langs, seen);
+	}
+
 	@GetMapping("/home")
 	Views.Home home() {
 		return catalog.home();

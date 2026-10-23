@@ -29,7 +29,7 @@ public class FeedService {
 	public record Feed(boolean personalised, List<Section> sections) {
 	}
 
-	private static final int MAX_SECTIONS = 6;
+	private static final int MAX_SECTIONS = 8;
 	private static final int PER_SECTION = 20;
 	private static final int MIN_FILMS = 4;
 	private static final double PRIOR_VOTES = 500;
@@ -53,24 +53,47 @@ public class FeedService {
 		var langs = languages;
 		Taste t = null;
 		List<Integer> seen = List.of();
+		Preferences prefs = Preferences.NONE;
 		if (user != null) {
-			var prefs = db.sql("select languages from app_user where id = :u").param("u", user).query((rs, i) -> rs.getArray(1) == null ? List.<String>of() : List.of((String[]) rs.getArray(1).getArray())).single();
-			if (!prefs.isEmpty()) {
-				langs = prefs;
+			prefs = Preferences.of(db.sql("select preferences::text from app_user where id = :u").param("u", user).query(String.class).optional().map(FeedService::json).orElse(Map.of()));
+			var savedLangs = db.sql("select languages from app_user where id = :u").param("u", user).query((rs, i) -> rs.getArray(1) == null ? List.<String>of() : List.of((String[]) rs.getArray(1).getArray())).single();
+			if (!savedLangs.isEmpty()) {
+				langs = savedLangs;
 			}
 			t = taste.compute(user);
 			seen = store.seen(user);
 		}
+		return assemble(user, t, prefs, langs, seen);
+	}
+
+	/** A visitor who is not signed in but has told us what they like (kept in their browser): the same rows as for an account, without anything learned. */
+	public Feed forVisitor(Preferences prefs, List<String> languages, List<Integer> seen) {
+		return assemble(null, null, prefs == null ? Preferences.NONE : prefs, languages, seen);
+	}
+
+	private Feed assemble(UUID user, Taste t, Preferences prefs, List<String> langs, List<Integer> seen) {
 		if (langs == null || langs.isEmpty()) {
 			langs = List.of("en", "hi");
 		}
-		boolean personalised = t != null && t.unlocked();
+		boolean learned = t != null && t.unlocked();
+		boolean personalised = learned || prefs.hasLikes(); // what they said outright counts from the first minute, before anything is learned
 
 		var sections = new ArrayList<Candidate>();
-		if (personalised) {
-			personalSections(user, t, langs, seen, sections);
+		var told = new ArrayList<Candidate>();
+		if (prefs.hasLikes()) {
+			preferenceSections(prefs, learned ? t : null, langs, seen, told);
 		}
-		editorialSections(langs, seen, sections);
+		if (learned) {
+			var learnedSections = new ArrayList<Candidate>();
+			personalSections(user, t, langs, seen, learnedSections, prefs);
+			sections.add(learnedSections.get(0)); // "Picked for you" first, then rows built from what they told us, then the rest
+			sections.addAll(told);
+			sections.addAll(learnedSections.subList(1, learnedSections.size()));
+		}
+		else {
+			sections.addAll(told);
+		}
+		editorialSections(langs, seen, sections, prefs);
 
 		var used = new HashSet<Integer>();
 		var out = new ArrayList<Section>();
@@ -91,12 +114,43 @@ public class FeedService {
 	private record Candidate(String id, String title, String reason, List<Integer> ids) {
 	}
 
-	private void personalSections(UUID user, Taste t, List<String> langs, List<Integer> seen, List<Candidate> out) {
+	private List<Integer> ids(Preferences prefs, Pool p) {
+		return pools.ids(p, prefs, null, null);
+	}
+
+	private static Map<String, Object> json(String text) {
+		try {
+			return tools.jackson.databind.json.JsonMapper.builder().build().readValue(text, new tools.jackson.core.type.TypeReference<Map<String, Object>>() {
+			});
+		}
+		catch (RuntimeException e) {
+			return Map.of();
+		}
+	}
+
+	/** Rows built from what the person said outright: people they like, genres they like, a country they like. Ranked by taste once there is any. */
+	private void preferenceSections(Preferences prefs, Taste t, List<String> langs, List<Integer> seen, List<Candidate> out) {
+		var base = Pool.popular(langs, new ArrayList<>(seen), 300);
+		for (var person : prefs.likePeople().stream().limit(2).toList()) {
+			out.add(new Candidate("person-" + person.id(), "With " + person.name(), "You said you like " + person.name(),
+					pools.ids(base.with(b -> b.votes(100, null).limit(60)), prefs, List.of(person.id()), null)));
+		}
+		for (String g : prefs.likeGenres().stream().limit(2).toList()) {
+			var ids = ids(prefs, base.with(b -> b.votes(500, null).genres(List.of(g)).order("rating").limit(200)));
+			out.add(new Candidate("liked-" + g, "More " + g.toLowerCase() + " for you", "You said you like " + g.toLowerCase(), t == null ? ids.stream().limit(30).toList() : rankByTaste(t, ids, 30)));
+		}
+		for (String country : prefs.likeCountries().stream().limit(1).toList()) {
+			var ids = pools.ids(base.with(b -> b.votes(300, null).order("rating").limit(200)), prefs, null, country);
+			out.add(new Candidate("country-" + country, "From " + country, "You said you like films from " + country, t == null ? ids.stream().limit(30).toList() : rankByTaste(t, ids, 30)));
+		}
+	}
+
+	private void personalSections(UUID user, Taste t, List<String> langs, List<Integer> seen, List<Candidate> out, Preferences prefs) {
 		var exclude = new ArrayList<>(seen);
 		var base = Pool.popular(langs, exclude, 300);
 
 		out.add(new Candidate("for-you", "Picked for you", "Because you like " + describe(top(t)),
-				rankByTaste(t, pools.ids(base.with(b -> b.votes(200, null).nearest(t.vector()).limit(300))), 30)));
+				rankByTaste(t, ids(prefs, base.with(b -> b.votes(200, null).nearest(t.vector()).limit(300))), 30)));
 
 		for (var loved : lovedRecently(user, 2)) {
 			var emb = store.features(List.of(loved)).get(loved);
@@ -107,36 +161,36 @@ public class FeedService {
 			var ex = new ArrayList<>(exclude);
 			ex.add(loved);
 			out.add(new Candidate("loved-" + loved, "Because you loved " + title, "These are close to " + title + " in feel",
-					pools.ids(Pool.popular(langs, ex, 30).with(b -> b.votes(200, null).nearest(emb.embedding())))));
+					ids(prefs, Pool.popular(langs, ex, 30).with(b -> b.votes(200, null).nearest(emb.embedding())))));
 		}
 
-		var genres = t.top("genres", 3);
+		var genres = t.top("genres", 3).stream().filter(g -> !prefs.avoidGenres().contains(g)).toList();
 		if (!genres.isEmpty()) {
 			out.add(new Candidate("genre-" + genres.get(0), "More " + genres.get(0).toLowerCase() + " for you", "You keep coming back to " + genres.get(0).toLowerCase(),
-					rankByTaste(t, pools.ids(base.with(b -> b.votes(500, null).genres(List.of(genres.get(0))).order("rating").limit(200))), 30)));
+					rankByTaste(t, ids(prefs, base.with(b -> b.votes(500, null).genres(List.of(genres.get(0))).order("rating").limit(200))), 30)));
 		}
 		out.add(new Candidate("new", "New for you", "Recent releases in " + langNames(langs) + " that match your taste",
-				rankByTaste(t, pools.ids(base.with(b -> b.votes(20, null).since(LocalDate.now().minusDays(90)).limit(200))), 30)));
+				rankByTaste(t, ids(prefs, base.with(b -> b.votes(20, null).since(LocalDate.now().minusDays(90)).limit(200))), 30)));
 		if (t.observed() >= 10) {
 			out.add(new Candidate("gems", "Hidden gems", "Well rated and under the radar, in the style you like",
-					rankByTaste(t, pools.ids(base.with(b -> b.votes(300, 3000).avg(7.2).limit(300))), 30)));
+					rankByTaste(t, ids(prefs, base.with(b -> b.votes(300, 3000).avg(7.2).limit(300))), 30)));
 		}
 		if (t.observed() >= 15 && genres.size() >= 3) {
 			out.add(new Candidate("different", "Something different", "Outside your usual genres, but highly rated",
-					pools.ids(base.with(b -> b.votes(2000, null).avg(7.5).notGenres(genres).order("rating").limit(60)))));
+					ids(prefs, base.with(b -> b.votes(2000, null).avg(7.5).notGenres(genres).order("rating").limit(60)))));
 		}
 	}
 
-	private void editorialSections(List<String> langs, List<Integer> seen, List<Candidate> out) {
+	private void editorialSections(List<String> langs, List<Integer> seen, List<Candidate> out, Preferences prefs) {
 		var base = Pool.popular(langs, seen, 40);
 		for (String lang : langs) {
 			String name = "hi".equals(lang) ? "Hindi" : "English";
 			out.add(new Candidate("popular-" + lang, "Popular in " + name, "What people are watching in " + name,
-					pools.ids(Pool.popular(List.of(lang), seen, 40).with(b -> b.votes(500, null)))));
+					ids(prefs, Pool.popular(List.of(lang), seen, 40).with(b -> b.votes(500, null)))));
 		}
-		out.add(new Candidate("top-rated", "Highly rated", "Loved by a lot of people", pools.ids(base.with(b -> b.votes(5000, null).avg(7.8).order("rating")))));
-		out.add(new Candidate("cozy", "Cozy tonight", "Warm, gentle films", pools.ids(base.with(b -> b.votes(800, null).avg(6.8).tagMoods(Moods.TAGS.get("cozy"))))));
-		out.add(new Candidate("quick", "Quick watches", "Under 95 minutes and well rated", pools.ids(base.with(b -> b.votes(1500, null).avg(7.2).runtime(95).order("rating")))));
+		out.add(new Candidate("top-rated", "Highly rated", "Loved by a lot of people", ids(prefs, base.with(b -> b.votes(5000, null).avg(7.8).order("rating")))));
+		out.add(new Candidate("cozy", "Cozy tonight", "Warm, gentle films", ids(prefs, base.with(b -> b.votes(800, null).avg(6.8).tagMoods(Moods.TAGS.get("cozy"))))));
+		out.add(new Candidate("quick", "Quick watches", "Under 95 minutes and well rated", ids(prefs, base.with(b -> b.votes(1500, null).avg(7.2).runtime(95).order("rating")))));
 	}
 
 	private List<Integer> lovedRecently(UUID user, int n) {

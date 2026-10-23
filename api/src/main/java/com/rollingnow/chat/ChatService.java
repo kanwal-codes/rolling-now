@@ -115,6 +115,7 @@ public class ChatService {
 	 */
 	public Found find(Criteria c, PersonContext me, Set<Integer> exclude, List<String> notes, Retrieval.Availability avail) {
 		exclude.addAll(me.seen());
+		c = c.withPreferences(me.prefs()); // what they told us they avoid, as defaults the request itself can override
 		float[] query = null;
 		if (c.similarToTitle() != null) {
 			var found = retrieval.resolveTitle(c.similarToTitle());
@@ -159,7 +160,8 @@ public class ChatService {
 			return new Found(c, List.of());
 		}
 
-		var ranked = ranker.score(candidates, c, retrieval.catalogueMean(), me.taste());
+		var likedFilms = retrieval.filmsWithPeople(me.prefs().likedPeopleIds(), candidates.stream().map(Candidate::id).toList());
+		var ranked = ranker.score(candidates, c, retrieval.catalogueMean(), me.taste(), me.prefs(), likedFilms);
 		return new Found(c, surprise ? sample(ranked, RESULTS) : pick(ranked));
 	}
 
@@ -181,7 +183,7 @@ public class ChatService {
 
 	private static Candidate withEmbedding(Candidate x, float[] v) {
 		return new Candidate(x.id(), x.title(), x.year(), x.runtime(), x.language(), x.genres(), x.moods(), x.energy(), x.intensity(), x.romance(), x.humor(), x.suspense(),
-				x.ending(), x.contexts(), x.confidence(), x.voteAverage(), x.voteCount(), x.popularity(), x.similarity(), v, x.summary());
+				x.ending(), x.contexts(), x.confidence(), x.voteAverage(), x.voteCount(), x.popularity(), x.similarity(), v, x.summary(), x.countries());
 	}
 
 	/** Surprise me: weighted random draw from the top 30 instead of a fixed top 8. */

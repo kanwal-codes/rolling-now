@@ -1,6 +1,7 @@
 package com.rollingnow.chat;
 
 import com.rollingnow.personalize.MovieFeatures;
+import com.rollingnow.personalize.Preferences;
 import com.rollingnow.personalize.Taste;
 import com.rollingnow.personalize.TasteModel;
 import java.util.ArrayList;
@@ -31,6 +32,14 @@ public final class Ranker {
 
 	/** With a taste profile, the taste term (SPEC 5.3) is how well a film's genres, moods, language and era match what this person has liked. */
 	public List<Scored> score(List<Candidate> candidates, Criteria c, double catalogueMean, Taste taste) {
+		return score(candidates, c, catalogueMean, taste, Preferences.NONE, java.util.Set.of());
+	}
+
+	/** Weight of the "things you told us you like" term. ponytail: a constant; make it configuration if it needs tuning per environment. */
+	private static final double PREFERENCE_WEIGHT = 0.2;
+
+	/** {@code likedPeopleFilms}: which of the candidates feature a person the user said they like. */
+	public List<Scored> score(List<Candidate> candidates, Criteria c, double catalogueMean, Taste taste, Preferences prefs, java.util.Set<Integer> likedPeopleFilms) {
 		if (candidates.isEmpty()) {
 			return List.of();
 		}
@@ -40,6 +49,7 @@ public final class Ranker {
 		double[] novelty = noveltyTerm(candidates, c);
 		boolean useTags = tagWeights(c).total > 0;
 		boolean useTaste = taste != null && taste.positive() >= 2;
+		boolean usePrefs = prefs != null && prefs.hasLikes();
 		double[] tasteTerm = useTaste ? minMax(candidates.stream().mapToDouble(x -> TasteModel.featureScore(taste, featuresOf(x))).toArray()) : null;
 
 		var out = new ArrayList<Scored>();
@@ -59,6 +69,10 @@ public final class Ranker {
 				sum += w.taste() * tasteTerm[i];
 				weight += w.taste();
 			}
+			if (usePrefs) {
+				sum += PREFERENCE_WEIGHT * preferenceFit(x, prefs, likedPeopleFilms);
+				weight += PREFERENCE_WEIGHT;
+			}
 			sum += w.quality() * quality[i];
 			weight += w.quality();
 			if (novelty != null) {
@@ -66,6 +80,16 @@ public final class Ranker {
 				weight += w.novelty();
 			}
 			var why = reasons(x, c);
+			if (usePrefs) {
+				var told = new ArrayList<String>();
+				prefs.likeGenres().stream().filter(x.genres()::contains).forEach(told::add);
+				if (x.countries() != null) prefs.likeCountries().stream().filter(x.countries()::contains).forEach(told::add);
+				if (likedPeopleFilms.contains(x.id())) told.add("stars someone you like");
+				if (!told.isEmpty()) {
+					why = new ArrayList<>(why);
+					why.add("matches what you told us you like: " + String.join(", ", told));
+				}
+			}
 			if (useTaste) {
 				var liked = TasteModel.reasons(taste, featuresOf(x), 2).stream().filter(k -> !k.startsWith("languages:") && !k.startsWith("decades:")).map(k -> k.substring(k.indexOf(':') + 1)).toList();
 				if (!liked.isEmpty()) {
@@ -77,6 +101,25 @@ public final class Ranker {
 		}
 		out.sort(Comparator.comparingDouble(Scored::score).reversed());
 		return out;
+	}
+
+	/** In [0,1]: how much of what the person said they like this film has (a liked person counts most, then a liked genre, then a liked country). */
+	private static double preferenceFit(Candidate x, Preferences p, java.util.Set<Integer> likedPeopleFilms) {
+		double sum = 0;
+		double total = 0;
+		if (!p.likePeople().isEmpty()) {
+			total += 1.0;
+			if (likedPeopleFilms.contains(x.id())) sum += 1.0;
+		}
+		if (!p.likeGenres().isEmpty()) {
+			total += 0.6;
+			if (p.likeGenres().stream().anyMatch(x.genres()::contains)) sum += 0.6;
+		}
+		if (!p.likeCountries().isEmpty()) {
+			total += 0.3;
+			if (x.countries() != null && p.likeCountries().stream().anyMatch(x.countries()::contains)) sum += 0.3;
+		}
+		return total == 0 ? 0 : sum / total;
 	}
 
 	private static MovieFeatures featuresOf(Candidate x) {

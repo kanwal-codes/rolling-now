@@ -48,11 +48,10 @@ function Row({ r, onHide, index }: { r: AskResult; onHide: () => void; index: nu
   const where = (r.streamingOn ?? []).filter((n, i, a) => a.indexOf(n) === i && !/Amazon Channel|with Ads/i.test(n)).slice(0, 3);
   return (
     <motion.li
-      layout={!reduce}
-      initial={reduce ? false : { opacity: 0, y: 18 }}
+      initial={reduce ? false : { opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, height: 0, marginBottom: 0 }}
-      transition={{ duration: 0.55, ease, delay: index * 0.06 }}
+      transition={{ duration: 0.5, ease, delay: index * 0.06 }}
       className="flex gap-5 border-b border-white/10 py-7 first:pt-0 sm:gap-6"
     >
       <button ref={poster} type="button" onClick={() => open(r.film, flyFrom(poster.current))} onPointerEnter={() => preloadFilm(r.film)} aria-label={`Open ${r.film.title}`} className="group shrink-0 self-start">
@@ -102,6 +101,9 @@ export function AskView() {
   const [criteria, setCriteria] = useState<Criteria>(emptyCriteria);
   const [results, setResults] = useState<AskResult[]>([]);
   const [hidden, setHidden] = useState<string[]>([]);
+  const [batch, setBatch] = useState(0); // counts the sets of picks shown, so a new set replaces the old one as a whole instead of rows trading places
+  const [awaiting, setAwaiting] = useState(false); // a question is out and its picks have not arrived yet, so the old ones stay dimmed
+  const picks = useRef<HTMLElement>(null);
   const [seen, setSeen] = useState<string[]>([]); // every film already shown in this chat, so nothing is offered twice
   const [chips, setChips] = useState<string[]>([]); // what the guide suggests saying next
   const [busy, setBusy] = useState(false);
@@ -132,6 +134,8 @@ export function AskView() {
     if ("error" in res) return say(() => res.error);
     setCriteria(res.criteria);
     setResults(res.clarification ? res.results.map((r) => ({ ...r, explanation: "", reasons: [] })) : res.results);
+    setBatch((b) => b + 1);
+    setAwaiting(false);
     setSeen((s) => [...s, ...res.results.map((r) => r.film.id)]);
     setHidden([]);
     setChips(res.clarification ? ["Make me laugh", "Something tense", "A date night film", "Under 90 minutes", "Surprise me"] : []);
@@ -146,6 +150,7 @@ export function AskView() {
     setText("");
     setChips([]);
     setBusy(true);
+    setAwaiting(true);
     const ctl = new AbortController();
     abort.current = ctl;
     const body = {
@@ -159,6 +164,8 @@ export function AskView() {
         onText: (d) => say((t) => t + d),
         onCards: (cards) => {
           setResults(cards.map(toResult));
+          setBatch((b) => b + 1);
+          setAwaiting(false);
           setSeen((s) => [...s, ...cards.map((c) => c.film.id)]);
           setHidden([]);
         },
@@ -172,6 +179,7 @@ export function AskView() {
     if (status === "unavailable") apply(await askMessage(m, started ? criteria : null, hidden));
     else if (status !== "ok") say(() => status.message);
     setBusy(false);
+    setAwaiting(false);
   };
 
   const rerun = async (next: Criteria) => {
@@ -299,9 +307,16 @@ export function AskView() {
         </form>
       </section>
 
-      <section className="no-scrollbar min-h-0 pb-24 lg:-mr-1 lg:-mt-1 lg:overflow-y-auto lg:border-l lg:border-white/[0.08] lg:pb-10 lg:pl-12 lg:pr-1 lg:pt-1 lg:[mask-image:linear-gradient(to_bottom,black_calc(100%-56px),transparent)]">
+      <section ref={picks} className="no-scrollbar min-h-0 pb-24 lg:-mr-1 lg:-mt-1 lg:overflow-y-auto lg:border-l lg:border-white/[0.08] lg:pb-10 lg:pl-12 lg:pr-1 lg:pt-1 lg:[mask-image:linear-gradient(to_bottom,black_calc(100%-56px),transparent)]">
         {visible.length > 0 ? (
-          <div className={`transition-opacity duration-300 ${busy && thinking ? "opacity-40" : ""}`} aria-busy={busy}>
+          <AnimatePresence mode="wait" initial={false} onExitComplete={() => picks.current?.scrollTo({ top: 0 })}>
+          <motion.div
+            key={batch}
+            animate={{ opacity: awaiting ? 0.4 : 1 }} // dimmed while the next answer is on its way
+            exit={{ opacity: 0, transition: { duration: reduce ? 0 : 0.18 } }}
+            transition={{ duration: 0.3 }}
+            aria-busy={busy}
+          >
             <div className="mb-5 flex h-9 items-center justify-between gap-4">
               <p className="flex items-center gap-2 text-sm font-normal text-white/55">
                 {personal && <Sparkle size={16} />}
@@ -319,7 +334,8 @@ export function AskView() {
                 ))}
               </AnimatePresence>
             </ul>
-          </div>
+          </motion.div>
+          </AnimatePresence>
         ) : busy ? (
           <ul aria-hidden="true">
             {[0, 1, 2].map((i) => (

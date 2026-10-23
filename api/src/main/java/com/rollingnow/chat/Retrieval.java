@@ -41,7 +41,7 @@ public class Retrieval {
 	public List<Candidate> candidates(Criteria c, List<Integer> personIds, float[] queryVector, Set<Integer> exclude, boolean anyGenre, boolean random, Availability avail) {
 		var sql = new StringBuilder("select m.id, m.title, extract(year from m.release_date)::int as year, m.runtime, m.original_language, m.genres, t.moods, t.energy, "
 				+ "t.emotional_intensity, t.romance_level, t.humor, t.suspense, t.ending, t.contexts, coalesce(t.confidence, 0) as confidence, t.summary, "
-				+ "coalesce(m.vote_average, 0) as vote_average, coalesce(m.vote_count, 0) as vote_count, coalesce(m.popularity, 0) as popularity");
+				+ "coalesce(m.vote_average, 0) as vote_average, coalesce(m.vote_count, 0) as vote_count, coalesce(m.popularity, 0) as popularity, m.countries");
 		var params = new HashMap<String, Object>();
 		if (queryVector != null) {
 			sql.append(", 1 - (e.embedding <=> cast(:qv as vector)) as sim from movie m join movie_embedding e on e.movie_id = m.id");
@@ -115,12 +115,20 @@ public class Retrieval {
 				strings(rs, "genres"), rs.getArray("moods") == null ? null : strings(rs, "moods"), (Integer) rs.getObject("energy"), (Integer) rs.getObject("emotional_intensity"),
 				(Integer) rs.getObject("romance_level"), rs.getArray("humor") == null ? null : strings(rs, "humor"), (Integer) rs.getObject("suspense"), rs.getString("ending"),
 				rs.getArray("contexts") == null ? null : strings(rs, "contexts"), rs.getDouble("confidence"), rs.getDouble("vote_average"), rs.getInt("vote_count"),
-				rs.getDouble("popularity"), hasSim ? sim : null, null, rs.getString("summary"));
+				rs.getDouble("popularity"), hasSim ? sim : null, null, rs.getString("summary"), strings(rs, "countries"));
 	}
 
 	private static List<String> strings(ResultSet rs, String col) throws SQLException {
 		Array a = rs.getArray(col);
 		return a == null ? List.of() : List.of((String[]) a.getArray());
+	}
+
+	/** Which of these films feature any of these people (as cast or director). */
+	public Set<Integer> filmsWithPeople(List<Integer> personIds, List<Integer> filmIds) {
+		if (personIds.isEmpty() || filmIds.isEmpty()) {
+			return Set.of();
+		}
+		return new java.util.HashSet<>(db.sql("select distinct movie_id from movie_person where person_id in (:p) and movie_id in (:f)").param("p", personIds).param("f", filmIds).query(Integer.class).list());
 	}
 
 	/** Best-matching person for each name (trigram similarity, most credited wins ties). Names that match nothing are skipped. */

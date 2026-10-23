@@ -5,6 +5,7 @@ import { useAccount } from "@/lib/account";
 import { library, useLibrary, type Entry, type Verdict } from "@/lib/library";
 import { collections, useCollections, type Collection } from "@/lib/collections";
 import { getSettings, settings, useSettings, type Settings } from "@/lib/settings";
+import { withDefaults } from "@/lib/preferences";
 import { resumeSync, suspendSync, syncSuspended } from "@/lib/sync-state";
 import type { LocalSnapshot, ServerLibrary, ServerProfile, TitleState } from "@/lib/sync-types";
 import type { MoodKey } from "@/lib/types";
@@ -21,6 +22,8 @@ const profileOf = (s: Settings) => ({
   region: s.region,
   services: s.services,
   onboarded: !!s.onboarded,
+  languages: s.languages ?? [],
+  preferences: withDefaults(s.prefs),
   settings: { reduceMotion: !!s.reduceMotion, noAutoplay: !!s.noAutoplay },
 });
 
@@ -30,7 +33,7 @@ function snapshotLocal(): LocalSnapshot {
   return {
     library: Object.fromEntries(Object.entries(lib).map(([id, e]) => [id, titleOf(e)])),
     lists: Object.values(collections.snapshot()).map((c) => ({ name: c.name, filmIds: c.films.map((f) => f.id) })),
-    settings: { displayName: s.name?.trim() || undefined, region: s.region, services: s.services, onboarded: s.onboarded },
+    settings: { displayName: s.name?.trim() || undefined, region: s.region, services: s.services, onboarded: s.onboarded, languages: s.languages ?? [], preferences: withDefaults(s.prefs) },
   };
 }
 
@@ -56,6 +59,8 @@ function applyServer(profile: ServerProfile, data: ServerLibrary) {
     services: profile.services,
     onboarded: profile.onboarded,
     name: profile.displayName ?? undefined,
+    languages: profile.languages,
+    prefs: withDefaults(profile.preferences),
     reduceMotion: !!profile.settings.reduceMotion,
     noAutoplay: !!profile.settings.noAutoplay,
   });

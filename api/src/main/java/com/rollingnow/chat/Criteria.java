@@ -22,6 +22,25 @@ public record Criteria(String intentType, List<String> languages, List<String> g
 				null, null, null, null, null, null, "low", null);
 	}
 
+	/**
+	 * Standing preferences as defaults: avoided genres are excluded unless this request names the genre, and the earliest year, rating cap and length cap apply
+	 * unless the request says something of its own about years, rating or length. What the person asks for right now always wins.
+	 */
+	public Criteria withPreferences(com.rollingnow.personalize.Preferences p) {
+		if (p == null || p.isEmpty()) {
+			return this;
+		}
+		var exclude = new java.util.ArrayList<>(genresExclude);
+		for (String g : p.avoidGenres()) {
+			if (!genresInclude.contains(g) && !exclude.contains(g)) exclude.add(g);
+		}
+		Integer ymin = yearMin != null || yearMax != null ? yearMin : p.yearMin();
+		String cert = certificationMax != null ? certificationMax : p.certificationMax();
+		Integer rmax = runtimeMax != null || runtimeMin != null ? runtimeMax : p.runtimeMax();
+		return new Criteria(intentType, languages, genresInclude, exclude, runtimeMin, rmax, ymin, yearMax, cert, people, moods, energyMax, emotionalIntensityMax, romanceLevelMin, humor,
+				suspenseMax, ending, context, vibeText, avoidText, similarToTitle, novelty, clarification);
+	}
+
 	public Criteria withLanguages(List<String> l) {
 		return new Criteria(intentType, l, genresInclude, genresExclude, runtimeMin, runtimeMax, yearMin, yearMax, certificationMax, people, moods, energyMax,
 				emotionalIntensityMax, romanceLevelMin, humor, suspenseMax, ending, context, vibeText, avoidText, similarToTitle, novelty, clarification);

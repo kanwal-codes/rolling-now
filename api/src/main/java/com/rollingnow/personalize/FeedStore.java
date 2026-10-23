@@ -92,6 +92,15 @@ public class FeedStore {
 	}
 
 	public List<Integer> ids(Pool p) {
+		return ids(p, Preferences.NONE, null, null);
+	}
+
+	/**
+	 * @param prefs a person's standing preferences, applied on top of the pool: avoided genres, earliest year, rating and length caps
+	 * @param people when set, only films featuring one of these people
+	 * @param country when set, only films from this country
+	 */
+	public List<Integer> ids(Pool p, Preferences prefs, List<Integer> people, String country) {
 		var sql = new StringBuilder("select m.id from movie m ");
 		var params = new HashMap<String, Object>();
 		boolean vector = "vector".equals(p.order()) && p.vector() != null;
@@ -142,6 +151,33 @@ public class FeedStore {
 		if (!p.exclude().isEmpty()) {
 			sql.append(" and m.id not in (:ex)");
 			params.put("ex", p.exclude());
+		}
+		if (prefs != null) {
+			if (!prefs.avoidGenres().isEmpty()) {
+				sql.append(" and not (m.genres && cast(:pag as text[]))");
+				params.put("pag", prefs.avoidGenres().toArray(String[]::new));
+			}
+			if (prefs.yearMin() != null) {
+				sql.append(" and m.release_date >= make_date(:pym, 1, 1)");
+				params.put("pym", prefs.yearMin());
+			}
+			if (prefs.runtimeMax() != null) {
+				sql.append(" and m.runtime <= :prm");
+				params.put("prm", prefs.runtimeMax());
+			}
+			if (prefs.certificationMax() != null) {
+				sql.append(" and coalesce(array_position(cast(:pcerts as text[]), m.certifications ->> 'CA'), array_position(cast(:pcerts as text[]), m.certifications ->> 'US')) <= :pcmax");
+				params.put("pcerts", com.rollingnow.chat.CriteriaValidator.CERTIFICATIONS.toArray(String[]::new));
+				params.put("pcmax", com.rollingnow.chat.CriteriaValidator.CERTIFICATIONS.indexOf(prefs.certificationMax()) + 1);
+			}
+		}
+		if (people != null && !people.isEmpty()) {
+			sql.append(" and exists (select 1 from movie_person mp where mp.movie_id = m.id and mp.person_id in (:pp))");
+			params.put("pp", people);
+		}
+		if (country != null) {
+			sql.append(" and :pcountry = any(m.countries)");
+			params.put("pcountry", country);
 		}
 		sql.append(switch (p.order()) {
 			case "vector" -> vector ? " order by e.embedding <=> cast(:v as vector)" : " order by m.popularity desc nulls last";

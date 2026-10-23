@@ -19,7 +19,8 @@ export type Handlers = {
 export function askPerson(library: Record<string, Entry>, settings: Settings) {
   return {
     region: settings.region,
-    languages: [] as string[],
+    languages: settings.languages ?? [],
+    preferences: settings.prefs ?? null,
     services: settings.services,
     library: Object.values(library)
       .filter((e) => /^\d+$/.test(e.film.id))

@@ -3,6 +3,7 @@ package com.rollingnow.user;
 import com.rollingnow.catalog.Catalog;
 import com.rollingnow.catalog.Moods;
 import com.rollingnow.catalog.Views;
+import com.rollingnow.personalize.Preferences;
 import com.rollingnow.personalize.TasteService;
 import com.rollingnow.user.TitleRules.State;
 import com.rollingnow.user.UserViews.ImportResult;
@@ -83,16 +84,16 @@ public class UserService {
 
 	public Profile profile(UUID user) {
 		var services = db.sql("select provider_id from user_service where user_id = :u order by provider_id").param("u", user).query(Integer.class).list();
-		return db.sql("select display_name, region, languages, onboarded, settings::text as settings from app_user where id = :u").param("u", user).query((rs, i) -> {
+		return db.sql("select display_name, region, languages, onboarded, settings::text as settings, preferences::text as preferences from app_user where id = :u").param("u", user).query((rs, i) -> {
 			Map<String, Object> settings = parseMap(rs.getString("settings"));
 			var langs = rs.getArray("languages") == null ? List.<String>of() : List.of((String[]) rs.getArray("languages").getArray());
-			return new Profile(rs.getString("display_name"), rs.getString("region"), langs, rs.getBoolean("onboarded"), settings, services);
+			return new Profile(rs.getString("display_name"), rs.getString("region"), langs, rs.getBoolean("onboarded"), settings, services, Preferences.of(parseMap(rs.getString("preferences"))));
 		}).single();
 	}
 
 	@Transactional
 	public Profile updateProfile(UUID user, Map<String, Object> patch) {
-		var allowed = Set.of("displayName", "region", "languages", "onboarded", "settings", "services");
+		var allowed = Set.of("displayName", "region", "languages", "onboarded", "settings", "services", "preferences");
 		for (String key : patch.keySet()) {
 			if (!allowed.contains(key)) {
 				throw new IllegalArgumentException("Unknown field: " + key);
@@ -135,6 +136,12 @@ public class UserService {
 				throw new IllegalArgumentException("settings must be a small object");
 			}
 			db.sql("update app_user set settings = cast(:v as jsonb), updated_at = now() where id = :u").param("v", JSON.writeValueAsString(m)).param("u", user).update();
+		}
+		if (patch.containsKey("preferences")) {
+			if (!(patch.get("preferences") instanceof Map<?, ?> m) || JSON.writeValueAsString(m).length() > 6000) {
+				throw new IllegalArgumentException("preferences must be a small object");
+			}
+			db.sql("update app_user set preferences = cast(:v as jsonb), updated_at = now() where id = :u").param("v", JSON.writeValueAsString(Preferences.of(m))).param("u", user).update();
 		}
 		if (patch.containsKey("services")) {
 			var ids = ints(patch.get("services"), "services");
@@ -383,7 +390,7 @@ public class UserService {
 		var current = profile(user);
 		if (body.get("settings") instanceof Map<?, ?> s && current.displayName() == null && current.services().isEmpty() && !current.onboarded()) {
 			var patch = new LinkedHashMap<String, Object>();
-			for (String k : List.of("displayName", "region", "services", "onboarded")) {
+			for (String k : List.of("displayName", "region", "services", "onboarded", "languages", "preferences")) {
 				if (s.containsKey(k)) patch.put(k, s.get(k));
 			}
 			try {

@@ -55,3 +55,26 @@ import { getNew } from "@/lib/upcoming";
 export async function loadNew(region: string, providers: number[]) {
   return getNew(region, providers);
 }
+
+import { api } from "@/lib/api";
+import type { Preferences } from "@/lib/preferences";
+import type { Feed } from "@/lib/sync-types";
+
+export type PersonHit = { id: number; name: string; known: string | null; photo: string | null };
+
+/** Actors and directors matching what was typed, for picking favourites. */
+export async function searchPeople(q: string): Promise<PersonHit[]> {
+  if (q.trim().length < 2) return [];
+  return (await api<PersonHit[]>(`/api/people/search?q=${encodeURIComponent(q.trim())}`)) ?? [];
+}
+
+/** The genres and countries the preferences screen offers. Falls back to the genres alone when the api is down. */
+export async function loadPreferenceOptions(): Promise<{ genres: string[]; countries: { name: string; films: number }[] }> {
+  return (await api<{ genres: string[]; countries: { name: string; films: number }[] }>("/api/preferences/options")) ?? { genres: [], countries: [] };
+}
+
+/** Home rows built from what a visitor told us they like (kept in their browser), or null when there is nothing to build from. */
+export async function loadVisitorFeed(preferences: Preferences, languages: string[], seen: number[]): Promise<Feed | null> {
+  const res = await apiPost<Feed>("/api/feed", { preferences, languages, seen });
+  return res?.ok ? res.data : null;
+}

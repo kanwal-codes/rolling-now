@@ -5,13 +5,14 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Image from "next/image";
-import { ChartBar, GearSix, SignIn, SignOut, Television, User, UserCircle } from "@phosphor-icons/react";
+import { ChartBar, GearSix, SignIn, SignOut, SlidersHorizontal, Television, User, UserCircle } from "@phosphor-icons/react";
 import { useAccount } from "@/lib/account";
 import { REGIONS } from "@/lib/types";
 import { useSettings } from "@/lib/settings";
 
 const items = [
   { href: "/profile", label: "Profile", Icon: UserCircle },
+  { href: "/preferences", label: "Your taste", Icon: SlidersHorizontal },
   { href: "/taste", label: "Taste profile", Icon: ChartBar },
   { href: "/services", label: "My services", Icon: Television },
   { href: "/settings", label: "Settings", Icon: GearSix },
@@ -56,7 +57,7 @@ export function ProfileMenu() {
     };
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps -- setOpen only wraps a state setter
 
-  const here = ["/profile", "/settings", "/services"].some((p) => path.startsWith(p));
+  const here = ["/profile", "/settings", "/services", "/preferences"].some((p) => path.startsWith(p));
   const country = REGIONS.find((r) => r.code === region)?.name ?? region;
 
   return (

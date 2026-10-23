@@ -1,5 +1,6 @@
 package com.rollingnow.chat;
 
+import com.rollingnow.personalize.Preferences;
 import com.rollingnow.personalize.TasteModel;
 import com.rollingnow.personalize.TasteService;
 import com.rollingnow.personalize.TasteModel.Signal;
@@ -40,9 +41,10 @@ public class PersonContexts {
 		var region = db.sql("select region from app_user where id = :u").param("u", user).query(String.class).optional().orElse("CA");
 		var languages = db.sql("select unnest(languages) from app_user where id = :u").param("u", user).query(String.class).list();
 		var services = db.sql("select provider_id from user_service where user_id = :u").param("u", user).query(Integer.class).list();
-		var base = build(new Person(region, languages, services, library));
+		var prefs = db.sql("select preferences::text from app_user where id = :u").param("u", user).query(String.class).optional().orElse("{}");
+		var base = build(new Person(region, languages, services, library, parsePrefs(prefs)));
 		var taste = base.taste() == null ? null : tasteService.compute(user);
-		return new PersonContext(base.region(), base.languages(), base.services(), taste, base.seen(), base.saved(), base.loved(), base.passed(), base.reactions());
+		return new PersonContext(base.region(), base.languages(), base.services(), taste, base.seen(), base.saved(), base.loved(), base.passed(), base.reactions(), base.prefs());
 	}
 
 	public PersonContext build(Person p) {
@@ -53,8 +55,9 @@ public class PersonContexts {
 		var languages = (p.languages() == null ? List.<String>of() : p.languages()).stream().filter(l -> "en".equals(l) || "hi".equals(l)).distinct().toList();
 		var services = (p.services() == null ? List.<Integer>of() : p.services()).stream().limit(40).toList();
 		var library = (p.library() == null ? List.<Person.Reaction>of() : p.library()).stream().limit(MAX_REACTIONS).toList();
+		var prefs = Preferences.of(p.preferences());
 		if (library.isEmpty()) {
-			return new PersonContext(region, languages, services, null, Set.of(), Set.of(), List.of(), List.of(), 0);
+			return new PersonContext(region, languages, services, null, Set.of(), Set.of(), List.of(), List.of(), 0, prefs);
 		}
 
 		var features = store.features(library.stream().map(Person.Reaction::id).toList());
@@ -83,7 +86,17 @@ public class PersonContexts {
 		var taste = signals.isEmpty() ? null : TasteModel.learn(signals);
 		var names = titles(concat(lovedIds, passedIds));
 		return new PersonContext(region, languages, services, taste, seen, saved, lovedIds.stream().map(names::get).filter(t -> t != null).toList(),
-				passedIds.stream().map(names::get).filter(t -> t != null).toList(), library.size());
+				passedIds.stream().map(names::get).filter(t -> t != null).toList(), library.size(), prefs);
+	}
+
+	private static Map<String, Object> parsePrefs(String json) {
+		try {
+			return tools.jackson.databind.json.JsonMapper.builder().build().readValue(json, new tools.jackson.core.type.TypeReference<Map<String, Object>>() {
+			});
+		}
+		catch (RuntimeException e) {
+			return Map.of();
+		}
 	}
 
 	private Map<Integer, String> titles(List<Integer> ids) {

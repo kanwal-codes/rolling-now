@@ -40,6 +40,7 @@ export function ProfileView() {
         </div>
         <div className="ml-auto flex gap-3">
           <Link href="/settings" className={btn}>Edit profile</Link>
+          <Link href="/preferences" className={btn}>Your taste</Link>
           <Link href="/taste" className={btn}>Taste profile</Link>
           {account.signedIn && (
             <button type="button" onClick={account.signOut} className={btn}>

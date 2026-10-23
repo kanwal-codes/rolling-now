@@ -120,6 +120,12 @@ export function SettingsView() {
           </Row>
         </Section>
 
+        <Section title="Your taste">
+          <Row label="Likes and dislikes" hint="Genres to skip, favourite actors, countries, era and length. Shapes your picks and Ask straight away.">
+            <Link href="/preferences" className={btn}>Edit your taste</Link>
+          </Row>
+        </Section>
+
         <Section title="Display">
           <Row label="Reduce motion" hint="Turns off the dive into a film, the crossfades and other movement. Your system setting is respected either way.">
             <Switch on={!!s.reduceMotion} label="Reduce motion" onChange={(v) => settings.set({ reduceMotion: v })} />
