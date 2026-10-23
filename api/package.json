@@ -3,14 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
-    "dev": "node --watch --env-file-if-exists=../web/.env.local --env-file-if-exists=.env src/index.ts",
-    "start": "node src/index.ts",
-    "shared": "node --env-file=../web/.env.local --env-file=.env.shared src/index.ts",
+    "dev": "node --watch --env-file-if-exists=../web/.env.local --env-file-if-exists=.env src/main.ts",
+    "start": "node src/main.ts",
+    "shared": "node --env-file=../web/.env.local --env-file=.env.shared src/main.ts",
     "job": "node --env-file-if-exists=../web/.env.local --env-file-if-exists=.env src/cli.ts",
+    "migrate": "node --env-file=../web/.env.local --env-file=.env.shared src/cli.ts migrate",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "bundle": "mkdir -p public && echo 'Rolling Now api' > public/index.txt && esbuild src/index.ts --bundle --platform=node --format=esm --target=node24 --outfile=api/index.js --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\""
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.1.0",
@@ -22,6 +26,7 @@
   "devDependencies": {
     "@testcontainers/postgresql": "^12.2.1",
     "@types/node": "^24",
+    "esbuild": "^0.28.2",
     "typescript": "^5",
     "vitest": "^5.0.5"
   }

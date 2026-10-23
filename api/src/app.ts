@@ -173,7 +173,12 @@ export function createApp(s: Services, verify: Verify) {
   const clientKey = (c: Context<Env>) => {
     const forwarded = c.req.header("x-forwarded-for");
     // ponytail: trusts X-Forwarded-For, which is right only behind our own proxy. A spoofed header just buys more free messages; the global cap still holds.
-    return forwarded && forwarded.trim() !== "" ? forwarded.split(",")[0].trim() : (getConnInfo(c).remote.address ?? "unknown");
+    if (forwarded && forwarded.trim() !== "") return forwarded.split(",")[0].trim();
+    try {
+      return getConnInfo(c).remote.address ?? "unknown";
+    } catch {
+      return "unknown"; // not running under the Node server (tests, Vercel): everyone without the header shares one allowance
+    }
   };
 
   /**

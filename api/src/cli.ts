@@ -8,7 +8,7 @@ import { buildServices } from "./services.ts";
 /**
  * Runs a job from the command line, then exits:  npm run job -- sync-catalogue --limit=2000 --min-year=2015
  * Ingest jobs (need TMDB_READ_TOKEN): sync-catalogue, sync-new, sync-providers.
- * Enrichment jobs (need LLM keys): pilot-tags, tag-movies, embed-movies. Quality check: eval-chat.
+ * Enrichment jobs (need LLM keys): pilot-tags, tag-movies, embed-movies. Quality check: eval-chat. migrate: just apply any new migrations (what a deploy runs).
  */
 const { positionals, values } = parseArgs({ allowPositionals: true, strict: false });
 const [job] = positionals;
@@ -19,7 +19,8 @@ const cfg = loadConfig();
 const sql = connect(cfg.databaseUrl, { max: 8 });
 let code = 0;
 try {
-  await migrate(sql);
+  const applied = await migrate(sql);
+  if (applied.length) console.log(`Applied migrations: ${applied.join(", ")}`);
   const s = buildServices(cfg, sql);
   if (job?.startsWith("sync-") && !s.tmdb.enabled) {
     console.error("TMDB_READ_TOKEN is not set. Export it or add it to your environment, then run the job again.");
@@ -38,6 +39,7 @@ try {
         });
         break;
       }
+      case "migrate": console.log(applied.length ? "Migrated." : "Already up to date."); break;
       case "sync-new": await s.sync.syncNew(); break;
       case "sync-providers": await s.sync.syncProviders(); break;
       case "pilot-tags": {

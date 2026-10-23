@@ -9,4 +9,4 @@ COPY migrations migrations
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s CMD node -e "fetch('http://localhost:'+(process.env.PORT||8080)+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-CMD ["node", "src/index.ts"]
+CMD ["node", "src/main.ts"]

@@ -65,6 +65,8 @@ const MIGRATIONS = fileURLToPath(new URL("../migrations/", import.meta.url));
  */
 export async function migrate(sql: Sql): Promise<string[]> {
   await sql`create table if not exists schema_migrations (version int primary key, name text not null, applied_at timestamptz not null default now())`;
+  // On Supabase every table in "public" is served by its automatic REST API unless row level security is on (see migration V7), so lock this one too.
+  await sql`do $$ begin if exists (select 1 from pg_roles where rolname = 'anon') then alter table schema_migrations enable row level security; revoke all on schema_migrations from anon, authenticated; end if; end $$`;
   const done = new Set<number>((await sql`select version from schema_migrations`).map((r) => Number(r.version)));
   const flyway = await sql`select to_regclass('flyway_schema_history') as t`;
   if (flyway[0].t) {

@@ -85,6 +85,14 @@ cd api && npm run shared      # reads web/.env.local and api/.env.shared
 
 One person loads it once into the empty project: enable the extensions in `public` (`create extension vector with schema public; create extension pg_trgm with schema public;`), put the shared `data/catalogue.dump` (about 77 MB: films, tags and vectors, no user data; kept out of git, share it by link) in `data/`, then run `api/dev/restore-db.sh`. The api's migrations then apply the rest (V7 turns on row level security for every table, so Supabase's automatic public REST API cannot read any of it; only the api, connecting as the database owner, can). Do experiments (re-tagging, re-embedding, schema changes) on your own local Docker database, not on the shared one.
 
+## Deploy (Vercel + Supabase)
+
+Both halves run on Vercel and share the Supabase project.
+
+- **api** (Vercel project `rolling-now-api`, folder `api/`): `cd api && vercel deploy --prod`. `vercel.json` bundles `src/index.ts` into one function with esbuild (so Vercel does not compile the TypeScript itself) and routes `/api/*` and `/health` to it. Environment variables: `DATABASE_URL` (Supabase **transaction pooler**, port 6543), `SUPABASE_URL`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `CEREBRAS_API_KEY`, `TMDB_READ_TOKEN`. The api does not run migrations on Vercel: after adding a file to `api/migrations`, run `cd api && npm run migrate` (it uses `api/.env.shared`) before deploying.
+- **web** (Vercel project `rolling-now`, root directory `web`): `vercel deploy --prod` from the repo root. Environment variables: `API_URL` (the api's address), `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `TMDB_READ_TOKEN`.
+- **Supabase dashboard, Authentication, URL Configuration**: set the Site URL to the web address and add `<web address>/**` to the redirect URLs, or the confirmation and password-reset emails link to the wrong place.
+
 ## Run the web app
 
 ```bash
