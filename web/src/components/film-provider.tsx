@@ -20,7 +20,7 @@ type Opened = { film: Film; origin?: "thumb"; lead: number };
 type Flying = { film: Film; fly: Fly; dir: "open" | "close" };
 
 // While the picture is still growing, the film page waits to reveal its title so the title arrives as the picture lands.
-const LEAD = 0.45;
+const LEAD = 0.28;
 
 function FilmOverlay({
   film,
@@ -72,14 +72,14 @@ function FilmOverlay({
       aria-label={film.title}
       initial={{ opacity: 1 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 1, transition: { duration: 0.8 } }}
+      exit={{ opacity: 1, transition: { duration: 0.65 } }}
     >
       <motion.div
         className="absolute inset-0 bg-ground"
         initial={{ opacity: 0 }}
         animate={{ opacity: closing ? 0 : 1 }}
-        exit={{ opacity: 0, transition: { duration: 0.6 } }}
-        transition={{ duration: closing ? 0.7 : 0.5 }}
+        exit={{ opacity: 0, transition: { duration: 0.5 } }}
+        transition={{ duration: closing ? 0.7 : 0.35 }}
       />
       {/* When the picture is flying home, the page's own content steps aside at once so only the picture is left. */}
       <motion.div ref={scroller} className="absolute inset-0 z-10 overflow-y-auto overflow-x-hidden" animate={{ opacity: closing ? 0 : 1 }} transition={{ duration: closing ? 0.15 : 0 }}>
@@ -140,6 +140,8 @@ export function FilmProvider({ children }: { children: ReactNode }) {
       setClosing(true);
       setFlying({ film: cur.film, fly: { ...o, rect: live }, dir: "close" });
     } else {
+      // A picture that hands back through the shared layout flies home on its own; the rest of the page steps aside at once instead of hanging on to the end.
+      if (!reduce && cur.origin === "thumb") document.documentElement.dataset.filmLeaving = "true";
       finish();
     }
   }, [reduce, finish]);
@@ -151,6 +153,7 @@ export function FilmProvider({ children }: { children: ReactNode }) {
         window.history.pushState({ film: film.id }, "", `/film/${film.id}`);
         pushed.current = true;
         setClosing(false);
+        delete document.documentElement.dataset.filmLeaving;
         let resolve: () => void = () => {};
         heroReady.current = { promise: new Promise<void>((r) => (resolve = r)), resolve: () => resolve() };
         if (o && o !== "thumb" && !reduce) {
@@ -219,7 +222,7 @@ export function FilmProvider({ children }: { children: ReactNode }) {
     <FilmOpenerContext.Provider value={value}>
       <LayoutGroup>
         {children}
-        <AnimatePresence>
+        <AnimatePresence onExitComplete={() => delete document.documentElement.dataset.filmLeaving}>
           {opened && (
             <FilmOverlay key="film-overlay" film={opened.film} origin={opened.origin} lead={opened.lead} closing={closing} onHeroReady={onHeroReady} onClose={close} />
           )}

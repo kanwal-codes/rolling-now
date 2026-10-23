@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { animate, motion, useMotionValue, useTransform } from "motion/react";
 import type { Rect } from "@/lib/fly";
 
-const OPEN = { duration: 0.95, ease: [0.32, 0.72, 0, 1] } as const;
+const OPEN = { duration: 0.6, ease: [0.32, 0.72, 0, 1] } as const;
 const CLOSE = { duration: 0.8, ease: [0.32, 0.72, 0, 1] } as const;
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -57,7 +57,7 @@ export function Flyer({
       if (dir === "open") {
         await Promise.race([hold(), new Promise((r) => setTimeout(r, 1500))]);
         if (!live) return;
-        await animate(fade, 0, { duration: 0.5, ease: "easeOut" });
+        await animate(fade, 0, { duration: 0.3, ease: "easeOut" });
       }
       if (live) done.current(dir);
     })();

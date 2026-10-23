@@ -317,7 +317,7 @@ export function FilmView({
   const reveal = (delay: number) => ({
     initial: reduce ? false : { opacity: 0, y: 22 },
     animate: { opacity: 1, y: 0 },
-    transition: { duration: 0.8, ease, delay: delay + lead },
+    transition: { duration: 0.6, ease, delay: delay + lead },
   });
 
   return (
@@ -326,7 +326,7 @@ export function FilmView({
       {heroSrc && (
         <motion.div
           aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+          className="film-chrome pointer-events-none fixed inset-0 z-0 overflow-hidden"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 1.2, delay: 0.3 + lead }}
@@ -339,7 +339,7 @@ export function FilmView({
       <button
         type="button"
         onClick={onBack}
-        className="fixed left-10 top-6 z-30 flex items-center gap-2 rounded-full bg-black/40 py-3 pl-4 pr-5 text-[15px] text-white ring-1 ring-white/10 backdrop-blur-xl transition-colors hover:bg-black/60"
+        className="film-chrome fixed left-10 top-6 z-30 flex items-center gap-2 rounded-full bg-black/40 py-3 pl-4 pr-5 text-[15px] text-white ring-1 ring-white/10 backdrop-blur-xl transition-colors hover:bg-black/60"
       >
         <ArrowLeft size={18} />
         Back
@@ -352,7 +352,7 @@ export function FilmView({
         <motion.div
           layoutId={layoutId}
           style={{ borderRadius: 0 }}
-          transition={{ layout: { duration: 0.8, ease: [0.32, 0.72, 0, 1] } }}
+          transition={{ layout: { duration: 0.6, ease: [0.32, 0.72, 0, 1] } }}
           className="absolute inset-0 overflow-hidden bg-surface"
         >
           <motion.div className="absolute inset-0" style={{ scale: zoom }}>
@@ -360,19 +360,19 @@ export function FilmView({
           </motion.div>
         </motion.div>
 
-        <div className="absolute inset-0 bg-gradient-to-r from-ground/85 via-ground/25 to-transparent" />
+        <div className="film-chrome absolute inset-0 bg-gradient-to-r from-ground/85 via-ground/25 to-transparent" />
         {/* While scenes play, the picture stays sharp in the middle and the sides blur and darken so text is readable on any film. */}
-        <motion.div aria-hidden="true" style={{ opacity: staged ? scrimOpacity : 0 }} className="pointer-events-none absolute inset-0">
+        <motion.div aria-hidden="true" style={{ opacity: staged ? scrimOpacity : 0 }} className="film-chrome pointer-events-none absolute inset-0">
           <div className="absolute inset-y-0 left-0 w-[56%] bg-ground/60 [mask-image:linear-gradient(to_right,black_45%,transparent)]" />
           <div className="absolute inset-y-0 right-0 w-[36%] bg-ground/60 [mask-image:linear-gradient(to_left,black_35%,transparent)]" />
         </motion.div>
         {/* Progressive blur: the sharp image dissolves into its own blur at the bottom. */}
-        <div className="absolute inset-x-0 bottom-0 h-[45%] bg-gradient-to-t from-ground/90 via-ground/40 to-transparent" />
+        <div className="film-chrome absolute inset-x-0 bottom-0 h-[45%] bg-gradient-to-t from-ground/90 via-ground/40 to-transparent" />
 
         <motion.div
           style={staged ? { opacity: firstOpacity, y: firstY } : undefined}
           inert={staged && scene > 0}
-          className="absolute inset-x-0 bottom-0 mx-auto flex max-w-[1280px] items-end justify-between gap-16 px-10 pb-16 lg:px-16"
+          className="film-chrome absolute inset-x-0 bottom-0 mx-auto flex max-w-[1280px] items-end justify-between gap-16 px-10 pb-16 lg:px-16"
         >
           <div>
           <motion.div {...reveal(0.35)}>
@@ -481,7 +481,7 @@ export function FilmView({
       </div>
 
       {/* With the pinned hero, everything about the film is on its two screens, so the rest of the page is just recommendations. */}
-      <div className="relative z-10 mx-auto max-w-[1280px] snap-start px-10 pb-32 pt-12 lg:flex lg:min-h-[100dvh] lg:flex-col lg:justify-center lg:px-16 lg:py-24">
+      <div className="film-chrome relative z-10 mx-auto max-w-[1280px] snap-start px-10 pb-32 pt-12 lg:flex lg:min-h-[100dvh] lg:flex-col lg:justify-center lg:px-16 lg:py-24">
         <div className="grid gap-20 lg:hidden">
           <div className="flex flex-col gap-24">
             <Section title="Story">

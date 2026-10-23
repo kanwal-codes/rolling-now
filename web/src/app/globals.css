@@ -123,3 +123,9 @@ body {
     animation: none;
   }
 }
+
+/* Closing a film whose picture flies home through the shared layout: everything but the picture steps aside quickly. */
+html[data-film-leaving] .film-chrome {
+  opacity: 0 !important;
+  transition: opacity 0.18s ease-out;
+}
