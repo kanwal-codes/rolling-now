@@ -62,7 +62,6 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     library.reset();
     collections.reset();
     settings.reset();
-    settings.finishOnboarding(); // signing out is not a new visitor; do not send them through the welcome tour
     void signOutAction().then(() => {
       setInfo({ enabled: true, signedIn: false });
       router.replace("/");

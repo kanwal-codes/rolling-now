@@ -132,6 +132,23 @@ describe("accounts api", () => {
     expect(await count("user_list_item")).toBe(2);
   });
 
+  it("the welcome tour answers come across even when sign-up already gave the account a name, and an answered account is never overwritten", async () => {
+    // the name typed at sign-up is on the account before the first import
+    await call("PATCH", "/api/me", { as: U, body: { displayName: "Kanwal" } });
+    const tour = { settings: { region: "IN", services: [8], languages: ["hi"], onboarded: true } };
+    expect((await call("POST", "/api/me/import", { as: U, body: tour })).json.profileApplied).toBe(true);
+    expect((await get("/api/me", U)).json).toMatchObject({ displayName: "Kanwal", region: "IN", services: [8], onboarded: true });
+
+    // now answered: another browser's answers do not replace them
+    await call("POST", "/api/me/import", { as: U, body: { settings: { region: "US", services: [9], onboarded: true } } });
+    expect((await get("/api/me", U)).json).toMatchObject({ region: "IN", services: [8] });
+  });
+
+  it("a visitor who never did the tour does not mark the account as onboarded", async () => {
+    await call("POST", "/api/me/import", { as: U, body: { settings: { region: "IN", onboarded: false } } });
+    expect((await get("/api/me", U)).json).toMatchObject({ onboarded: false, region: "CA" });
+  });
+
   it("export, reset and delete account work", async () => {
     await call("PUT", "/api/me/titles/movie/1001", { as: U, body: { saved: true } });
     const exported = (await get("/api/me/export", U)).json;

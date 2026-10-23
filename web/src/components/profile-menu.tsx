@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Image from "next/image";
-import { ChartBar, DotsThree, GearSix, SignIn, SignOut, SlidersHorizontal, Television, User, UserCircle } from "@phosphor-icons/react";
+import { ChartBar, GearSix, SignOut, SlidersHorizontal, Television, User, UserCircle } from "@phosphor-icons/react";
 import { useAccount } from "@/lib/account";
 import { REGIONS } from "@/lib/types";
 import { useSettings } from "@/lib/settings";
@@ -78,17 +78,19 @@ export function ProfileMenu() {
             </Link>
           </>
         )}
-        <button
-          ref={trigger}
-          type="button"
-          aria-label={guest ? "Settings menu" : "Account menu"}
-          aria-expanded={open}
-          aria-haspopup="true"
-          onClick={() => setOpen(!open)}
-          className={`grid size-12 place-items-center rounded-full bg-black/40 ring-1 backdrop-blur-xl transition-colors hover:bg-black/60 ${open || here ? "ring-white/60" : "ring-white/10"}`}
-        >
-          {guest ? <DotsThree size={26} weight="bold" className="text-white" /> : <Avatar name={name} src={account.imageUrl} size={36} />}
-        </button>
+        {!guest && (
+          <button
+            ref={trigger}
+            type="button"
+            aria-label="Account menu"
+            aria-expanded={open}
+            aria-haspopup="true"
+            onClick={() => setOpen(!open)}
+            className={`grid size-12 place-items-center rounded-full bg-black/40 ring-1 backdrop-blur-xl transition-colors hover:bg-black/60 ${open || here ? "ring-white/60" : "ring-white/10"}`}
+          >
+            <Avatar name={name} src={account.imageUrl} size={36} />
+          </button>
+        )}
       </div>
 
       <AnimatePresence>
@@ -101,15 +103,6 @@ export function ProfileMenu() {
             style={{ transformOrigin: "top right" }}
             className="absolute right-0 top-full mt-3 w-[300px] rounded-3xl bg-black/75 p-2 ring-1 ring-white/15 backdrop-blur-2xl"
           >
-            {false && (
-              <Link href="/sign-in" className="mb-1 flex items-center gap-4 rounded-2xl bg-white p-3 text-black transition-transform active:scale-[0.99]">
-                <SignIn size={22} weight="bold" />
-                <span className="min-w-0">
-                  <span className="block text-base font-medium">Sign in</span>
-                  <span className="block text-sm font-light text-black/60">Keep your library on every device</span>
-                </span>
-              </Link>
-            )}
             <Link href="/profile" className="mb-1 flex items-center gap-4 rounded-2xl p-3 transition-colors hover:bg-white/10">
               <Avatar name={name} src={account.imageUrl} size={48} />
               <span className="min-w-0">

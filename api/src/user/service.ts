@@ -143,6 +143,11 @@ export class UserService {
     return this.profile(user);
   }
 
+  /** Brings what we know about this person up to date, after several reactions at once. */
+  async recomputeTaste(user: string) {
+    await this.taste.recompute(user);
+  }
+
   // ---- titles
 
   /** Sets what the person has done with one film. Returns the new state; a state with nothing set is removed. Records an event for each change. */
@@ -316,14 +321,22 @@ export class UserService {
 
     let profile = false;
     const current = await this.profile(user);
-    if (isObject(body.settings) && current.displayName == null && !current.services.length && !current.onboarded) {
+    if (isObject(body.settings)) {
+      const s = body.settings;
       const patch: Patch = {};
-      for (const k of ["displayName", "region", "services", "onboarded", "languages", "preferences"]) if (Object.hasOwn(body.settings, k)) patch[k] = body.settings[k];
-      try {
-        await this.updateProfile(user, patch);
-        profile = true;
-      } catch (e) {
-        if (!(e instanceof HttpError)) throw e;
+      // The name they typed when signing up is already here, so it must not block the rest: each part is filled only where the account has nothing yet.
+      if (current.displayName == null && Object.hasOwn(s, "displayName")) patch.displayName = s.displayName;
+      // What they answered in the welcome tour comes across once, and only if the account has not been through it. An account that has answered is never overwritten.
+      if (!current.onboarded && s.onboarded === true) {
+        for (const k of ["region", "services", "onboarded", "languages", "preferences"]) if (Object.hasOwn(s, k)) patch[k] = s[k];
+      }
+      if (Object.keys(patch).length) {
+        try {
+          await this.updateProfile(user, patch);
+          profile = true;
+        } catch (e) {
+          if (!(e instanceof HttpError)) throw e;
+        }
       }
     }
     return { titles, lists: listCount, profileApplied: profile };
