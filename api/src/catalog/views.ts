@@ -97,6 +97,8 @@ export interface FilmDetail {
   more: MoreRow[];
   availability: Record<string, Availability>;
   vibe: Vibe | null;
+  /** YouTube key of the best trailer, when there is one. */
+  trailer: string | null;
 }
 
 export interface NewFilms {

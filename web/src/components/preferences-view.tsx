@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MagnifyingGlass, X } from "@phosphor-icons/react";
 import { settings, usePreferences, useSettings } from "@/lib/settings";
 import { ERAS, LENGTHS, RATINGS, hasPreferences } from "@/lib/preferences";
+import { LearnedTaste } from "./learned-taste";
 import { loadPreferenceOptions, searchPeople, type PersonHit } from "@/app/actions";
 
 const LANGUAGES = [
@@ -196,6 +197,7 @@ export function PreferencesView() {
             </button>
           </div>
         </Block>
+        <LearnedTaste />
       </div>
     </main>
   );

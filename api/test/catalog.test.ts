@@ -144,6 +144,24 @@ describe("catalogue api", () => {
     expect(calls).toBe(1);
   });
 
+  it("a trailer is looked up once, preferring an official YouTube trailer, and remembered", async () => {
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls++;
+      return new Response(JSON.stringify({ results: [
+        { key: "teaser1", site: "YouTube", type: "Teaser", official: true, published_at: "2024-01-01" },
+        { key: "vimeo1", site: "Vimeo", type: "Trailer", official: true },
+        { key: "fan1", site: "YouTube", type: "Trailer", official: false, published_at: "2024-03-01" },
+        { key: "official1", site: "YouTube", type: "Trailer", official: true, published_at: "2024-02-01" },
+      ] }));
+    }) as unknown as typeof fetch;
+    const catalog = new Catalog(sql, new TmdbClient({ readToken: "t", baseUrl: "https://tmdb.test/3", requestsPerSecond: 0 }, fetchImpl));
+    expect((await catalog.detail(1001))!.trailer).toBe("official1");
+    expect((await catalog.detail(1001))!.trailer).toBe("official1");
+    expect(calls).toBe(1);
+    expect((await get("/api/movies/1002")).json.trailer).toBeNull(); // the test app has no TMDB token
+  });
+
   it("providers are listed in display order", async () => {
     await t.services.writer.upsertRegionProviders("CA", [
       { provider_id: 9, provider_name: "Prime Video", logo_path: "/9.jpg", display_priority: 2 },

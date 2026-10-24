@@ -50,6 +50,7 @@ function applyServer(profile: ServerProfile, data: ServerLibrary) {
       rating: i.rating ?? undefined,
       remind: i.remind || undefined,
       at: i.at,
+      watchedAt: i.watchedAt ?? undefined,
     };
   }
   library.replaceAll(entries);

@@ -151,6 +151,14 @@ export function createApp(s: Services, verify: Verify, cronSecret = "") {
     return c.json(film);
   });
 
+  /** A list opened through its public link. */
+  app.get("/api/lists/shared/:token", async (c) => {
+    const token = c.req.param("token");
+    const list = /^[\w-]{6,40}$/.test(token) ? await s.users.sharedList(token) : null;
+    if (!list) throw notFound("No such list");
+    return c.json(list);
+  });
+
   app.get("/api/new", async (c) => c.json(await s.catalog.news(c.req.query("region") ?? "CA", ids(c.req.query("providers")))));
 
   /** Up to 8 people with a name or a word of one starting with what was typed ("nolan" finds Christopher Nolan), the most credited first. */
@@ -318,6 +326,11 @@ export function createApp(s: Services, verify: Verify, cronSecret = "") {
   });
   app.patch("/api/me/lists/:id", async (c) => {
     await s.users.renameList(await me(c), pathUuid(c.req.param("id")), (await body(c)).name);
+    return noContent(c);
+  });
+  app.put("/api/me/lists/:id/share", async (c) => c.json({ token: await s.users.shareList(await me(c), pathUuid(c.req.param("id")), true) }));
+  app.delete("/api/me/lists/:id/share", async (c) => {
+    await s.users.shareList(await me(c), pathUuid(c.req.param("id")), false);
     return noContent(c);
   });
   app.delete("/api/me/lists/:id", async (c) => {

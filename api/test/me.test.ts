@@ -77,6 +77,35 @@ describe("accounts api", () => {
     expect((await get("/api/me/library", U1)).json.items).toEqual([]);
   });
 
+  it("a film's watched date is kept from the first time it was marked, and cleared when it is unmarked", async () => {
+    await call("PUT", "/api/me/titles/movie/1001", { as: U1, body: { saved: true } });
+    expect((await get("/api/me/library", U1)).json.items[0].watchedAt).toBeNull();
+    await call("PUT", "/api/me/titles/movie/1001", { as: U1, body: { watched: true } });
+    const first = (await get("/api/me/library", U1)).json.items[0].watchedAt;
+    expect(first).toBeGreaterThan(Date.now() - 60_000);
+    await sql`update user_title set watched_at = now() - interval '3 days'`;
+    await call("PUT", "/api/me/titles/movie/1001", { as: U1, body: { verdict: 2 } }); // a later change does not move the date
+    expect((await get("/api/me/library", U1)).json.items[0].watchedAt).toBeLessThan(first - 2 * 86_400_000);
+    await call("PUT", "/api/me/titles/movie/1001", { as: U1, body: { watched: false } });
+    expect((await get("/api/me/library", U1)).json.items[0].watchedAt).toBeNull();
+  });
+
+  it("a list opens through its link only while sharing is on, and only its owner can turn it on", async () => {
+    await call("POST", "/api/me/lists", { as: U, body: { name: "Rainy Sunday picks", filmId: 1001 } });
+    await call("PATCH", "/api/me", { as: U, body: { displayName: "Priya Shah" } });
+    const id = (await sql`select id from user_list`)[0].id;
+    expect((await get("/api/lists/shared/nope-nope")).status).toBe(404);
+    expect((await call("PUT", `/api/me/lists/${id}/share`, { as: U2 })).status).toBe(404);
+    const { token } = (await call("PUT", `/api/me/lists/${id}/share`, { as: U })).json;
+    expect(token).toMatch(/^[\w-]{12}$/);
+    expect((await call("PUT", `/api/me/lists/${id}/share`, { as: U })).json.token).toBe(token); // turning it on again keeps the link
+    const opened = await get(`/api/lists/shared/${token}`);
+    expect(opened.json).toMatchObject({ name: "Rainy Sunday picks", by: "Priya", films: [{ id: "1001" }] });
+    expect((await get("/api/me/library", U)).json.lists[0].shareToken).toBe(token);
+    expect((await call("DELETE", `/api/me/lists/${id}/share`, { as: U })).status).toBe(204);
+    expect((await get(`/api/lists/shared/${token}`)).status).toBe(404);
+  });
+
   it("title updates reject bad input, unknown films and series for now", async () => {
     expect((await call("PUT", "/api/me/titles/movie/1001", { as: U1, body: { verdict: 9 } })).status).toBe(400);
     expect((await call("PUT", "/api/me/titles/movie/999", { as: U1, body: { saved: true } })).status).toBe(404);

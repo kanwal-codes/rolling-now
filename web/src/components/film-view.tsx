@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from "motion/react";
-import { ArrowLeft, Check, Heart, ListPlus, Plus, X } from "@phosphor-icons/react";
+import { ArrowLeft, Check, Heart, ListPlus, Play, Plus, ShareNetwork, X } from "@phosphor-icons/react";
 import { MOODS, REGIONS, type Film, type FilmDetail, type Provider } from "@/lib/types";
 import { VERDICTS, library, useLibrary } from "@/lib/library";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -14,6 +14,8 @@ import { useFilmOpener } from "./film-provider";
 import { PopIcon } from "./pop-icon";
 import { ListPanel, VerdictPanel } from "./film-panels";
 import { ProviderLogo } from "./provider-tile";
+import { share } from "@/lib/share";
+import { TrailerDialog } from "./trailer-dialog";
 import { CastSheet, FullCastButton, PersonRow, STARRING } from "./cast-sheet";
 
 const ease = [0.16, 1, 0.3, 1] as const;
@@ -309,6 +311,7 @@ export function FilmView({
   const { go } = useFilmOpener();
   const [open, setOpen] = useState<"verdict" | "list" | null>(null);
   const [castOpen, setCastOpen] = useState(false);
+  const [trailerOpen, setTrailerOpen] = useState(false);
   const actions = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -436,17 +439,23 @@ export function FilmView({
               <p className="mt-5 max-w-[42ch] text-xl font-light leading-relaxed text-white/90">{detail?.tagline ?? film.tagline}</p>
             )}
           </motion.div>
-          <motion.div {...reveal(0.5)} ref={actions} className="relative mt-9 flex items-center gap-3">
+          <motion.div {...reveal(0.5)} ref={actions} className="relative mt-9 flex flex-wrap items-center gap-3">
             {open === "verdict" && <VerdictPanel film={film} entry={entry} meta={taste} onClose={() => setOpen(null)} />}
             {open === "list" && <ListPanel film={film} />}
             <button
               type="button"
               onClick={() => library.toggleSaved(film, taste)}
-              className="flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-[15px] font-medium text-black transition-transform active:scale-[0.98]"
+              className="flex items-center gap-2 whitespace-nowrap rounded-full bg-white px-7 py-3.5 text-[15px] font-medium text-black transition-transform active:scale-[0.98]"
             >
               <PopIcon on={!!saved}>{saved ? <Check size={18} weight="bold" /> : <Plus size={18} weight="bold" />}</PopIcon>
               {saved ? "On your watchlist" : "Add to watchlist"}
             </button>
+            {detail?.trailer && (
+              <button type="button" onClick={() => setTrailerOpen(true)} className="flex items-center gap-2 whitespace-nowrap rounded-full bg-white/10 px-6 py-3.5 text-[15px] text-white ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-white/20">
+                <Play size={16} weight="fill" />
+                Trailer
+              </button>
+            )}
             <button
               type="button"
               aria-label="Add to a list"
@@ -476,6 +485,9 @@ export function FilmView({
             </button>
             <button type="button" aria-label="Not for me" title="Not for me" aria-pressed={rating === "pass"} onClick={() => library.setRating(film, "pass", taste)} className={`${round} ${rating === "pass" ? "!bg-white !text-black" : ""}`}>
               <X size={20} />
+            </button>
+            <button type="button" aria-label="Share this film" title="Share this film" onClick={() => share(`${location.origin}/film/${film.id}`, film.title, film.thumb ?? film.poster)} className={round}>
+              <ShareNetwork size={20} />
             </button>
             {entry?.verdict !== undefined && <span className="ml-2 text-[15px] font-light text-white/75">{VERDICTS[entry.verdict]}</span>}
           </motion.div>
@@ -618,6 +630,7 @@ export function FilmView({
           {isSample ? "Sample data from public-domain films." : "Movie data from TMDB. This product is not endorsed or certified by TMDB."}
         </p>
       </div>
+      {trailerOpen && detail?.trailer && <TrailerDialog videoKey={detail.trailer} title={film.title} onClose={() => setTrailerOpen(false)} />}
       {detail && <CastSheet open={castOpen} detail={detail} go={go} onClose={() => setCastOpen(false)} />}
     </div>
   );

@@ -88,4 +88,6 @@ export type FilmDetail = Film & {
   more?: { id: string; title: string; reason: string; films: Film[] }[];
   availability: Record<string, RegionAvailability>;
   vibe?: Vibe | null;
+  /** YouTube key of the trailer, when there is one. */
+  trailer?: string | null;
 };

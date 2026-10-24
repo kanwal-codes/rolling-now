@@ -16,7 +16,7 @@ const items = [
 ];
 
 /** Pages you go into and come back out of (settings, a person) show only a back button; the main row with the logo, the tabs and the account stays on the main pages. */
-const INNER = ["/services", "/settings", "/profile", "/preferences", "/taste", "/person", "/for-you"];
+const INNER = ["/services", "/settings", "/profile", "/preferences", "/taste", "/person", "/for-you", "/list"];
 
 const glass = "bg-black/40 backdrop-blur-xl ring-1 ring-white/10";
 const round = "grid size-11 place-items-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white";

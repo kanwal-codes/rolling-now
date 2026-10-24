@@ -142,6 +142,7 @@ export class Catalog {
       more: await this.moreRows(id, genres, m.original_language, similar, directors[0], cast[0]),
       availability: await this.availability(id),
       vibe,
+      trailer: await this.trailerOf(id, m.trailer_key, m.trailer_synced_at),
     };
   }
 
@@ -310,6 +311,21 @@ export class Catalog {
   }
 
   /** Biographies are fetched on first view, then kept. */
+  /** The stored trailer, or (the first time a film is opened) the best YouTube trailer TMDB lists: official first, then the newest. Remembered either way. */
+  private async trailerOf(id: number, key: string | null, syncedAt: unknown): Promise<string | null> {
+    if (key || syncedAt || !this.tmdb.enabled) return key ?? null;
+    try {
+      const found = ((await this.tmdb.videos(id))?.results ?? []).filter((v) => v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser"));
+      found.sort((a, b) => Number(b.type === "Trailer") - Number(a.type === "Trailer") || Number(!!b.official) - Number(!!a.official) || (b.published_at ?? "").localeCompare(a.published_at ?? ""));
+      const best = found[0]?.key ?? null;
+      await this.sql`update movie set trailer_key = ${best}, trailer_synced_at = now() where id = ${id}`;
+      return best;
+    } catch (e) {
+      console.warn(`Could not fetch the trailer of film ${id}: ${(e as Error).message}`);
+      return null;
+    }
+  }
+
   private async fetchDetails(id: number) {
     try {
       const t = await this.tmdb.person(id);

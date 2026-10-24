@@ -13,8 +13,9 @@ export type ServerItem = {
   moods: string[];
   directors: string[];
   at: number;
+  watchedAt: number | null;
 };
-export type ServerList = { id: string; name: string; films: Film[]; at: number };
+export type ServerList = { id: string; name: string; films: Film[]; at: number; shareToken: string | null };
 export type ServerLibrary = { items: ServerItem[]; lists: ServerList[] };
 
 export type TitleState = { saved: boolean; watched: boolean; verdict: number | null; rating: "love" | "pass" | null; remind: boolean };

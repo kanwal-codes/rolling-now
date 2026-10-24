@@ -99,6 +99,34 @@ function Taste({ entries }: { entries: Entry[] }) {
   );
 }
 
+const watchedOn = (e: Entry) => e.watchedAt ?? e.at;
+const day = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { month: "short", day: "numeric" });
+
+/** What was watched, newest first, by month, each film with the day it was marked and the verdict given. */
+function WatchedHistory({ entries }: { entries: Entry[] }) {
+  const months = new Map<string, Entry[]>();
+  for (const e of [...entries].sort((a, b) => watchedOn(b) - watchedOn(a))) {
+    const label = new Date(watchedOn(e)).toLocaleDateString("en-CA", { month: "long", year: "numeric" });
+    months.set(label, [...(months.get(label) ?? []), e]);
+  }
+  return (
+    <div className="flex flex-col gap-14">
+      {[...months].map(([month, list]) => (
+        <section key={month} aria-label={month}>
+          <h2 className="mb-6 text-sm font-normal text-white/50">
+            {month} <span className="tabular-nums text-white/35">· {list.length}</span>
+          </h2>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-x-5 gap-y-10">
+            {list.map((e) => (
+              <PosterCard key={e.film.id} film={e.film} width={176} note={[day(watchedOn(e)), e.verdict !== undefined ? VERDICTS[e.verdict] : null].filter(Boolean).join(" · ")} />
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 export function LibraryView() {
   const [tab, setTab] = useState<Tab>("watchlist");
   const reduce = useReducedMotion();
@@ -172,11 +200,15 @@ export function LibraryView() {
           ) : shown.length === 0 ? (
             <Empty tab={tab} />
           ) : (
+            tab === "watched" ? (
+              <WatchedHistory entries={shown} />
+            ) : (
             <div className="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-x-5 gap-y-10">
               {shown.map((e) => (
-                <PosterCard key={e.film.id} film={e.film} width={176} note={tab === "watched" && e.verdict !== undefined ? VERDICTS[e.verdict] : tab === "reminders" && e.film.date ? shortDate(e.film.date) : undefined} />
+                <PosterCard key={e.film.id} film={e.film} width={176} note={tab === "reminders" && e.film.date ? shortDate(e.film.date) : undefined} />
               ))}
             </div>
+            )
           )}
         </motion.div>
       </AnimatePresence>

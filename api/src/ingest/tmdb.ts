@@ -49,6 +49,13 @@ export interface TmdbMovie {
   images?: { logos?: { file_path: string; iso_639_1?: string | null; vote_average?: number }[] };
   "watch/providers"?: { results?: Record<string, TmdbOffers> };
 }
+export interface TmdbVideo {
+  key: string;
+  site: string;
+  type: string;
+  official?: boolean;
+  published_at?: string;
+}
 export interface TmdbPerson {
   id: number;
   name: string;
@@ -95,6 +102,10 @@ export class TmdbClient {
   /** One call with everything the catalogue stores. Null when TMDB has no such film. */
   movie(id: number) {
     return this.get<TmdbMovie>(`/movie/${id}`, { append_to_response: "credits,keywords,release_dates,watch/providers,images", include_image_language: "en,null" });
+  }
+
+  videos(id: number) {
+    return this.get<{ results?: TmdbVideo[] }>(`/movie/${id}/videos`, { language: "en-US" });
   }
 
   person(id: number) {

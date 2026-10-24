@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import type { Catalog } from "../catalog/catalog.ts";
 import { moodsFromGenres, moodsFromTags } from "../catalog/moods.ts";
 import type { Film } from "../catalog/views.ts";
@@ -30,6 +31,8 @@ export interface LibraryItem extends State {
   moods: string[];
   directors: string[];
   at: number;
+  /** When it was marked watched (ms), null if it is not. */
+  watchedAt: number | null;
 }
 
 export interface LibraryList {
@@ -37,6 +40,14 @@ export interface LibraryList {
   name: string;
   films: Film[];
   at: number;
+  /** The token in the list's public link, or null while it is private. */
+  shareToken: string | null;
+}
+
+export interface SharedList {
+  name: string;
+  by: string | null;
+  films: Film[];
 }
 
 export interface Library {
@@ -160,10 +171,11 @@ export class UserService {
         await tx`delete from user_title where user_id = ${user} and media_type = ${mediaType} and tmdb_id = ${tmdbId}`;
       } else {
         await tx`
-          insert into user_title (user_id, media_type, tmdb_id, saved, watched, verdict, rating, remind)
-          values (${user}, ${mediaType}, ${tmdbId}, ${after.saved}, ${after.watched}, ${after.verdict}, ${after.rating}, ${after.remind})
+          insert into user_title (user_id, media_type, tmdb_id, saved, watched, verdict, rating, remind, watched_at)
+          values (${user}, ${mediaType}, ${tmdbId}, ${after.saved}, ${after.watched}, ${after.verdict}, ${after.rating}, ${after.remind}, case when ${after.watched} then now() end)
           on conflict (user_id, media_type, tmdb_id) do update set saved = excluded.saved, watched = excluded.watched, verdict = excluded.verdict,
-            rating = excluded.rating, remind = excluded.remind, updated_at = now()`;
+            rating = excluded.rating, remind = excluded.remind, updated_at = now(),
+            watched_at = case when not excluded.watched then null when user_title.watched then user_title.watched_at else now() end`;
       }
       for (const [type, value] of events(before, after)) {
         await tx`insert into interaction (user_id, movie_id, type, value, source) values (${user}, ${tmdbId}, ${type}, ${value}, ${source})`;
@@ -188,7 +200,7 @@ export class UserService {
 
   async library(user: string): Promise<Library> {
     const rows = await this.sql`
-      select tmdb_id, saved, watched, verdict, rating, remind, (extract(epoch from updated_at) * 1000)::bigint as at
+      select tmdb_id, saved, watched, verdict, rating, remind, (extract(epoch from updated_at) * 1000)::bigint as at, (extract(epoch from watched_at) * 1000)::bigint as watched_at
       from user_title where user_id = ${user} and media_type = 'movie' order by updated_at desc`;
     const ids = rows.map((r) => r.tmdb_id as number);
     const films = new Map((await this.catalog.films(ids)).map((f) => [f.id, f]));
@@ -198,7 +210,7 @@ export class UserService {
       const film = films.get(String(r.tmdb_id));
       if (!film) continue;
       const f = facts.get(r.tmdb_id) ?? { moods: [], directors: [] };
-      items.push({ film, saved: r.saved, watched: r.watched, verdict: r.verdict, rating: r.rating, remind: r.remind, moods: f.moods, directors: f.directors, at: r.at });
+      items.push({ film, saved: r.saved, watched: r.watched, verdict: r.verdict, rating: r.rating, remind: r.remind, moods: f.moods, directors: f.directors, at: r.at, watchedAt: r.watched_at ?? null });
     }
     return { items, lists: await this.lists(user) };
   }
@@ -222,11 +234,11 @@ export class UserService {
   // ---- lists
 
   async lists(user: string): Promise<LibraryList[]> {
-    const heads = await this.sql`select id, name, (extract(epoch from created_at) * 1000)::bigint as at from user_list where user_id = ${user} order by created_at desc`;
+    const heads = await this.sql`select id, name, share_token, (extract(epoch from created_at) * 1000)::bigint as at from user_list where user_id = ${user} order by created_at desc`;
     const out: LibraryList[] = [];
     for (const h of heads) {
       const ids = (await this.sql`select tmdb_id from user_list_item where list_id = ${h.id} and media_type = 'movie' order by added_at desc`).map((r) => r.tmdb_id as number);
-      out.push({ id: h.id, name: h.name, films: await this.catalog.films(ids), at: h.at });
+      out.push({ id: h.id, name: h.name, films: await this.catalog.films(ids), at: h.at, shareToken: h.share_token });
     }
     return out;
   }
@@ -243,6 +255,25 @@ export class UserService {
   async renameList(user: string, list: string, name: unknown) {
     const r = await this.sql`update user_list set name = ${cleanName(name)} where id = ${list} and user_id = ${user}`;
     if (r.count === 0) throw notFound("No such list");
+  }
+
+  /** Turns the public link on (a new token if there was none) or off. Returns the token, or null once it is off. */
+  async shareList(user: string, list: string, on: boolean): Promise<string | null> {
+    const token = on ? randomBytes(9).toString("base64url") : null;
+    const r = on
+      ? await this.sql`update user_list set share_token = coalesce(share_token, ${token}) where id = ${list} and user_id = ${user} returning share_token`
+      : await this.sql`update user_list set share_token = null where id = ${list} and user_id = ${user} returning share_token`;
+    if (r.length === 0) throw notFound("No such list");
+    return r[0].share_token ?? null;
+  }
+
+  /** A list opened through its public link: its name, the first name of whoever made it (if they have one), and its films. */
+  async sharedList(token: string): Promise<SharedList | null> {
+    const [l] = await this.sql`select l.id, l.name, u.display_name from user_list l join app_user u on u.id = l.user_id where l.share_token = ${token}`;
+    if (!l) return null;
+    const ids = (await this.sql`select tmdb_id from user_list_item where list_id = ${l.id} and media_type = 'movie' order by added_at desc`).map((r) => r.tmdb_id as number);
+    const first = typeof l.display_name === "string" ? l.display_name.trim().split(/\s+/)[0] : "";
+    return { name: l.name, by: first || null, films: await this.catalog.films(ids) };
   }
 
   async deleteList(user: string, list: string) {

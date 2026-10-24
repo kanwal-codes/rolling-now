@@ -4,6 +4,9 @@ import Image from "next/image";
 import { useState } from "react";
 import { ArrowLeft, Plus, X } from "@phosphor-icons/react";
 import { collections, useCollections, type Collection } from "@/lib/collections";
+import { share } from "@/lib/share";
+import { shareListRemote, unshareListRemote } from "@/app/sync-actions";
+import { toast } from "@/lib/toast";
 import { PosterCard } from "./poster-card";
 
 function Collage({ list }: { list: Collection }) {
@@ -23,6 +26,27 @@ function Collage({ list }: { list: Collection }) {
 function Detail({ list, onBack }: { list: Collection; onBack: () => void }) {
   const [name, setName] = useState(list.name);
   const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const link = (token: string) => `${location.origin}/list/${token}`;
+
+  // Sharing is turned on in the account, then the link is copied. Anyone with the link can see the list's name and films, nothing else.
+  const onShare = async () => {
+    setBusy(true);
+    const token = list.shareToken ?? (await shareListRemote(list.id));
+    setBusy(false);
+    if (!token) return toast({ key: "share-fail", text: "Could not share this list yet", sub: "Try again in a moment" });
+    collections.setShared(list.id, token);
+    await share(link(token), list.name, list.films[0]?.poster);
+  };
+  const onUnshare = async () => {
+    setBusy(true);
+    const ok = await unshareListRemote(list.id);
+    setBusy(false);
+    if (ok) {
+      collections.setShared(list.id, null);
+      toast({ key: "share-off", text: "Sharing turned off", sub: "The old link no longer opens" });
+    }
+  };
   return (
     <div>
       <button type="button" onClick={onBack} className="mb-8 flex items-center gap-2 text-[15px] text-white/60 hover:text-white">
@@ -40,7 +64,10 @@ function Detail({ list, onBack }: { list: Collection; onBack: () => void }) {
             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
             className="w-[min(640px,80vw)] bg-transparent text-5xl font-extralight tracking-tight outline-none"
           />
-          <p className="mt-2 text-base font-light text-white/50">{list.films.length} {list.films.length === 1 ? "film" : "films"}</p>
+          <p className="mt-2 text-base font-light text-white/50">
+            {list.films.length} {list.films.length === 1 ? "film" : "films"}
+            {list.shareToken ? " · Shared by link" : ""}
+          </p>
         </div>
         {confirm ? (
           <div className="flex items-center gap-3">
@@ -49,7 +76,15 @@ function Detail({ list, onBack }: { list: Collection; onBack: () => void }) {
             <button type="button" onClick={() => setConfirm(false)} className="rounded-full px-6 py-2.5 text-[15px] text-white/75 ring-1 ring-white/20 hover:bg-white/10">Keep</button>
           </div>
         ) : (
-          <button type="button" onClick={() => setConfirm(true)} className="rounded-full px-6 py-2.5 text-[15px] text-white/75 ring-1 ring-white/20 hover:bg-white/10">Delete list</button>
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" disabled={busy} onClick={onShare} className="rounded-full bg-white px-6 py-2.5 text-[15px] font-medium text-black transition-transform active:scale-[0.98] disabled:opacity-50">
+              {list.shareToken ? "Copy link" : "Share list"}
+            </button>
+            {list.shareToken && (
+              <button type="button" disabled={busy} onClick={onUnshare} className="rounded-full px-6 py-2.5 text-[15px] text-white/75 ring-1 ring-white/20 hover:bg-white/10 disabled:opacity-50">Stop sharing</button>
+            )}
+            <button type="button" onClick={() => setConfirm(true)} className="rounded-full px-6 py-2.5 text-[15px] text-white/75 ring-1 ring-white/20 hover:bg-white/10">Delete list</button>
+          </div>
         )}
       </div>
       {list.films.length === 0 ? (

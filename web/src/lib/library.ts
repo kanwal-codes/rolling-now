@@ -18,6 +18,8 @@ export type Entry = {
   rating?: "love" | "pass";
   remind?: boolean;
   at: number;
+  /** When it was marked watched (ms). Missing on films watched before dates were kept. */
+  watchedAt?: number;
 };
 
 export type Meta = { moods?: MoodKey[]; directors?: string[] };
@@ -36,6 +38,9 @@ function update(film: Film, meta: Meta, patch: Partial<Entry>, say?: (next: Entr
     at: Date.now(),
     ...patch,
   };
+  // The watched date is the first time it was marked, kept through later changes, and gone when it is unmarked.
+  if (!merged.watched) delete merged.watchedAt;
+  else if (!cur?.watched || !cur.watchedAt) merged.watchedAt = cur?.watched ? cur.at : Date.now();
   const next = { ...state };
   const gone = !merged.saved && !merged.watched && !merged.rating && !merged.remind;
   if (gone) delete next[film.id];

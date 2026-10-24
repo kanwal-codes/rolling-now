@@ -5,6 +5,7 @@ import { ArrowRight } from "@phosphor-icons/react";
 import { coreRows, exploreRows, useFeed } from "@/lib/use-feed";
 import type { FeedSection } from "@/lib/sync-types";
 import { PosterCard } from "./poster-card";
+import { WhyThis } from "./why-this";
 
 const tune = "text-[15px] text-white/60 underline decoration-white/25 underline-offset-4 hover:text-white";
 const SHOWN = 7;
@@ -14,8 +15,10 @@ function Row({ s, all }: { s: FeedSection; all?: boolean }) {
   const films = all ? s.films : s.films.slice(0, SHOWN);
   return (
     <section className="mb-14">
-      <h3 className="text-3xl font-light tracking-tight">{s.title}</h3>
-      <p className="mt-2 text-base font-light text-white/50">{s.reason}</p>
+      <h3 className="flex items-center gap-2 text-3xl font-light tracking-tight">
+        {s.title}
+        <WhyThis reason={s.reason} />
+      </h3>
       <div className="no-scrollbar -mx-2 mt-6 flex gap-5 overflow-x-auto px-2 pb-4 pt-2">
         {films.map((f) => (
           <PosterCard key={f.id} film={f} />
@@ -131,8 +134,10 @@ export function ForYouPage() {
       ) : (
         rows.map((s) => (
           <section key={s.id} className="mb-16">
-            <h2 className="text-3xl font-light tracking-tight">{s.title}</h2>
-            <p className="mt-2 text-base font-light text-white/50">{s.reason}</p>
+            <h2 className="flex items-center gap-2 text-3xl font-light tracking-tight">
+              {s.title}
+              <WhyThis reason={s.reason} />
+            </h2>
             <div className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-x-5 gap-y-10">
               {s.films.map((f) => (
                 <PosterCard key={f.id} film={f} width={176} />
