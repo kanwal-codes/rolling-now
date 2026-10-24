@@ -11,7 +11,7 @@ type Tab = "all" | MoodKey;
 function Row({ title, films, id }: { title: string; films: Film[]; id?: string }) {
   return (
     <Reveal as="section" id={id} className="scroll-mt-40">
-      <h3 className="reveal-item mb-5 text-2xl font-light tracking-tight">{title}</h3>
+      <h3 className="reveal-item mb-5 text-3xl font-light tracking-tight">{title}</h3>
       <div className="no-scrollbar -mx-2 flex gap-5 overflow-x-auto px-2 pb-4 pt-2">
         {films.map((f, i) => (
           <div key={f.id} className="reveal-item shrink-0" style={stagger(i + 1)}>
@@ -20,6 +20,16 @@ function Row({ title, films, id }: { title: string; films: Film[]; id?: string }
         ))}
       </div>
     </Reveal>
+  );
+}
+
+/** What is popular this week: its own row above the mood browser, so it is always there whichever mood is open. */
+export function Trending({ films }: { films: Film[] }) {
+  if (!films.length) return null;
+  return (
+    <div className="mx-auto w-full max-w-[1600px] px-10 pt-16 lg:px-16">
+      <Row id="trending" title="Trending this week" films={films} />
+    </div>
   );
 }
 
@@ -101,7 +111,6 @@ export function Catalogue({ home }: { home: Home }) {
             </div>
           ) : (
             <div className="flex flex-col gap-14">
-              <Row id="trending" title="Trending this week" films={home.trending} />
               {MOODS.map((m) => (
                 <Row key={m.key} title={`${m.label} picks`} films={home.moods[m.key]} />
               ))}

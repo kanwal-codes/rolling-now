@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
-import { VERDICTS, useLibrary } from "@/lib/library";
+import { ratingLabel, useLibrary } from "@/lib/library";
 import { useCollections } from "@/lib/collections";
 import { useSettings } from "@/lib/settings";
 import { useAccount } from "@/lib/account";
@@ -94,7 +94,7 @@ export function ProfileView() {
         ) : (
           <div className="no-scrollbar -mx-2 mt-8 flex gap-5 overflow-x-auto px-2 pb-4 pt-2">
             {recent.map((e) => (
-              <PosterCard key={e.film.id} film={e.film} note={e.verdict !== undefined ? VERDICTS[e.verdict] : undefined} />
+              <PosterCard key={e.film.id} film={e.film} note={ratingLabel(e) ?? undefined} />
             ))}
           </div>
         )}

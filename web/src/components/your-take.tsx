@@ -5,7 +5,7 @@ import { Check } from "@phosphor-icons/react";
 import type { Film } from "@/lib/types";
 import { levelOf, library, type Entry, type Level, type Meta } from "@/lib/library";
 import { PopIcon } from "./pop-icon";
-import { panel } from "./film-panels";
+import { above, below, surface } from "./film-panels";
 import { HeartBroken, HeartOne, HeartsTwo } from "./rating-icons";
 
 const icon = (level: Level | null, size: number) =>
@@ -22,7 +22,7 @@ const OPTIONS: { level: Level; label: string; hint: string; Glyph: typeof HeartO
  * a broken heart (not for me), one heart (liked it) and two hearts (loved it). Liking or loving a film marks it seen, since you could not otherwise; "not for me"
  * does not, because you can pass on a film you never watched.
  */
-export function YourTake({ film, entry, meta }: { film: Film; entry?: Entry; meta: Meta }) {
+export function YourTake({ film, entry, meta, compact, place = "above", onRate }: { film: Film; entry?: Entry; meta: Meta; compact?: boolean; place?: "above" | "below"; onRate?: (level: Level) => void }) {
   const seen = !!entry?.watched;
   const level = levelOf(entry);
   const [open, setOpen] = useState(false);
@@ -49,19 +49,20 @@ export function YourTake({ film, entry, meta }: { film: Film; entry?: Entry; met
       <button
         type="button"
         aria-pressed={seen}
+        aria-label={seen ? "Seen" : "Mark as seen"}
         title={seen ? "You have seen this. Press to undo" : "Mark as seen"}
         onClick={() => library.toggleWatched(film, meta)}
-        className={`flex items-center gap-2 whitespace-nowrap h-12 rounded-full px-5 text-[15px] ring-1 backdrop-blur-md transition-colors ${seen ? "bg-white text-black ring-white" : "bg-transparent text-white/80 ring-white/25 hover:bg-white/10"}`}
+        className={`flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-[15px] ring-1 backdrop-blur-md transition-colors ${compact ? "size-10" : "h-12 px-5"} ${seen ? "bg-white text-black ring-white" : "bg-transparent text-white/80 ring-white/25 hover:bg-white/10"}`}
       >
         <PopIcon on={seen}>
-          <Check size={18} weight={seen ? "bold" : "regular"} />
+          <Check size={compact ? 17 : 18} weight={seen ? "bold" : "regular"} />
         </PopIcon>
-        {seen ? "Seen" : "Mark as seen"}
+        {!compact && (seen ? "Seen" : "Mark as seen")}
       </button>
 
       <div ref={box} className="relative">
         {open && (
-          <div role="menu" aria-label="Rate this film" className={`${panel} !w-[min(300px,90vw)] !p-2`}>
+          <div role="menu" aria-label="Rate this film" className={`${surface} ${place === "above" ? above : below} w-[min(300px,90vw)] !p-2`}>
             {OPTIONS.map((o) => {
               const on = level === o.level;
               return (
@@ -73,6 +74,7 @@ export function YourTake({ film, entry, meta }: { film: Film; entry?: Entry; met
                   onClick={() => {
                     library.rate(film, o.level, meta);
                     setOpen(false);
+                    onRate?.(o.level);
                   }}
                   className={`flex w-full items-center gap-4 rounded-2xl px-4 py-3 text-left transition-colors ${on ? "bg-white text-black" : "text-white hover:bg-white/10"}`}
                 >
@@ -95,9 +97,9 @@ export function YourTake({ film, entry, meta }: { film: Film; entry?: Entry; met
           aria-label={level === "pass" ? "Your rating: not for me" : level === "like" ? "Your rating: liked it" : level === "love" ? "Your rating: loved it" : "Rate this film"}
           title={level === "pass" ? "Not for me" : level === "like" ? "Liked it" : level === "love" ? "Loved it" : "Rate this film"}
           onClick={() => setOpen((o) => !o)}
-          className={`grid h-12 min-w-12 place-items-center rounded-full px-3 ring-1 backdrop-blur-md transition-colors ${level ? "bg-white text-black ring-white" : "bg-white/10 text-white ring-white/15 hover:bg-white/20"}`}
+          className={`grid place-items-center rounded-full ring-1 ${compact ? "size-10" : "h-12 min-w-12 px-3"} backdrop-blur-md transition-colors ${level ? "bg-white text-black ring-white" : "bg-white/10 text-white ring-white/15 hover:bg-white/20"}`}
         >
-          <PopIcon on={!!level}>{icon(level, 24)}</PopIcon>
+          <PopIcon on={!!level}>{icon(level, compact ? 20 : 24)}</PopIcon>
         </button>
       </div>
     </>

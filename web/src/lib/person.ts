@@ -23,6 +23,9 @@ export async function getPerson(id: string): Promise<PersonDetail | null> {
   const fromApi = await api<PersonDetail>(`/api/people/${encodeURIComponent(id)}`);
   if (fromApi) return fromApi;
 
+  // The api did not answer (down, or no such record there): what follows is a stand-in, so it is kept for minutes, not hours, and the real thing takes over once the api is back.
+  cacheLife("minutes");
+
   if (!process.env.TMDB_READ_TOKEN) return samplePerson(id);
   try {
     const url = new URL(`https://api.themoviedb.org/3/person/${encodeURIComponent(id)}`);

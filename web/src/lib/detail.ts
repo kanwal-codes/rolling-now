@@ -65,8 +65,8 @@ export async function getFilmDetail(id: string): Promise<FilmDetail | null> {
   const fromApi = await api<FilmDetail>(`/api/movies/${encodeURIComponent(id)}`);
   if (fromApi) return fromApi;
 
-  // The api did not answer (down, or no API_URL): this stand-in has no trailer, streaming or tags, so it must not be kept for hours once the api is back.
-  cacheLife("seconds");
+  // The api did not answer (down, or no such film there): this stand-in has no trailer, streaming or tags, so it is kept for minutes, not hours, and the real thing takes over once the api is back.
+  cacheLife("minutes");
   if (!process.env.TMDB_READ_TOKEN) return sampleDetail(id);
   try {
     const url = new URL(`https://api.themoviedb.org/3/movie/${encodeURIComponent(id)}`);

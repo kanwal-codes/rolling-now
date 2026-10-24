@@ -10,6 +10,7 @@ import { library, useLibrary } from "@/lib/library";
 import { monthOf, shortDate, whenLabel } from "@/lib/dates";
 import { loadNew } from "@/app/actions";
 import { PosterCard } from "./poster-card";
+import { ShowtimesLink } from "./showtimes-link";
 import { flyFrom, preloadFilm } from "@/lib/fly";
 import { useFilmOpener } from "./film-provider";
 
@@ -126,8 +127,9 @@ export function NewView() {
             )}
           </Row>
 
-          <Row title="In theatres now">
+          <Row title="In theatres near you" hint="In cinemas across your country now. Showtimes depend on your cinema, so the link searches near where you are.">
             <Strip films={films.nowPlaying} />
+            <ShowtimesLink className="mt-4">Find showtimes near me</ShowtimesLink>
           </Row>
 
           <section className="mt-20">

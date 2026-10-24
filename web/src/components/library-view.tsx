@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
-import { VERDICTS, library, useLibrary, type Entry } from "@/lib/library";
+import { LEVELS, levelOf, library, ratingLabel, useLibrary, type Entry, type Level } from "@/lib/library";
 import { shortDate } from "@/lib/dates";
 import { ListsView } from "./lists-view";
 import { MOODS } from "@/lib/types";
@@ -58,15 +58,19 @@ function Taste({ entries }: { entries: Entry[] }) {
             </div>
           ))}
         </dl>
-        {entries.some((e) => e.verdict !== undefined) && (
+        {entries.some((e) => e.watched && levelOf(e)) && (
           <ul className="mt-14 flex flex-col gap-3">
-            {VERDICTS.map((label, i) => (
-              <li key={label} className="grid grid-cols-[130px_1fr_28px] items-center gap-4">
-                <span className="text-base text-white/85">{label}</span>
-                <span className="h-1.5 rounded-full bg-white" style={{ width: `${(count((e) => e.verdict === i) / Math.max(1, ...VERDICTS.map((_, j) => count((e) => e.verdict === j)))) * 100}%`, minWidth: 6, opacity: count((e) => e.verdict === i) ? 1 : 0.15 }} />
-                <span className="text-right text-sm tabular-nums text-white/55">{count((e) => e.verdict === i)}</span>
-              </li>
-            ))}
+            {(Object.keys(LEVELS) as Level[]).map((l) => {
+              const n = entries.filter((e) => e.watched && levelOf(e) === l).length;
+              const most = Math.max(1, ...(Object.keys(LEVELS) as Level[]).map((k) => entries.filter((e) => e.watched && levelOf(e) === k).length));
+              return (
+                <li key={l} className="grid grid-cols-[130px_1fr_28px] items-center gap-4">
+                  <span className="text-base text-white/85">{LEVELS[l]}</span>
+                  <span className="h-1.5 rounded-full bg-white" style={{ width: `${(n / most) * 100}%`, minWidth: 6, opacity: n ? 1 : 0.15 }} />
+                  <span className="text-right text-sm tabular-nums text-white/55">{n}</span>
+                </li>
+              );
+            })}
           </ul>
         )}
         <Link href="/taste" className="mt-14 inline-block rounded-full bg-white px-7 py-3 text-[15px] font-medium text-black transition-transform active:scale-[0.98]">
@@ -118,7 +122,7 @@ function WatchedHistory({ entries }: { entries: Entry[] }) {
           </h2>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-x-5 gap-y-10">
             {list.map((e) => (
-              <PosterCard key={e.film.id} film={e.film} width={176} note={[day(watchedOn(e)), e.verdict !== undefined ? VERDICTS[e.verdict] : null].filter(Boolean).join(" · ")} />
+              <PosterCard key={e.film.id} film={e.film} width={176} note={[day(watchedOn(e)), ratingLabel(e)].filter(Boolean).join(" · ")} />
             ))}
           </div>
         </section>

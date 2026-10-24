@@ -176,7 +176,7 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
                   const on = lib[film.id]?.rating === "love";
                   return (
                     <li key={film.id}>
-                      <button type="button" aria-pressed={on} aria-label={film.title} onClick={() => library.setRating(film, "love", { moods })} className="group block w-full text-left">
+                      <button type="button" aria-pressed={on} aria-label={film.title} onClick={() => library.rate(film, "love", { moods })} className="group block w-full text-left">
                         <span className={`relative block aspect-[2/3] overflow-hidden rounded-[14px] bg-surface transition-shadow ${on ? "ring-4 ring-white" : "ring-1 ring-white/10 group-hover:ring-2 group-hover:ring-white/70"}`}>
                           {film.poster && <Image src={film.poster} alt="" fill sizes="180px" className={`object-cover object-top transition-opacity ${on ? "" : "opacity-85 group-hover:opacity-100"}`} />}
                           {on && (

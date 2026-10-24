@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowUp, ArrowsClockwise, BookmarkSimple, Check, Clock, Heart, Sparkle, X } from "@phosphor-icons/react";
+import { ArrowUp, ArrowsClockwise, Clock, Sparkle, X } from "@phosphor-icons/react";
 import { askCriteria, askMessage } from "@/app/actions";
 import { emptyCriteria, uiMoods, type AskError, type AskResponse, type AskResult, type Criteria } from "@/lib/ask-types";
 import { askPerson, streamAsk, type AgentCard } from "@/lib/ask-stream";
@@ -12,7 +12,8 @@ import { settings as settingsStore, useSettings } from "@/lib/settings";
 import { toast } from "@/lib/toast";
 import { flyFrom, preloadFilm } from "@/lib/fly";
 import { useFilmOpener } from "./film-provider";
-import { PopIcon } from "./pop-icon";
+import { SaveMenu } from "./save-menu";
+import { YourTake } from "./your-take";
 
 const ease = [0.16, 1, 0.3, 1] as const;
 const starters = ["Something cozy and short", "A romance, nothing sad", "Funny, under 90 minutes", "Surprise me"];
@@ -44,7 +45,6 @@ function Row({ r, onHide, index }: { r: AskResult; onHide: () => void; index: nu
   const entry = useLibrary()[r.film.id];
   const reduce = useReducedMotion();
   const icon = "grid size-10 place-items-center rounded-full ring-1 ring-white/15 transition-colors hover:bg-white/10";
-  const on = "!bg-white !text-black ring-0";
   const meta = [r.film.year || null, r.film.runtime ? `${r.film.runtime} min` : null].filter(Boolean).join(" · ");
   const where = (r.streamingOn ?? []).filter((n, i, a) => a.indexOf(n) === i && !/Amazon Channel|with Ads/i.test(n)).slice(0, 3);
   return (
@@ -79,17 +79,10 @@ function Row({ r, onHide, index }: { r: AskResult; onHide: () => void; index: nu
           </ul>
         )}
         <div className="mt-5 flex items-center gap-2">
-          <button type="button" aria-label="Loved it" title="Loved it" aria-pressed={entry?.rating === "love"} onClick={() => library.setRating(r.film, "love", { moods: uiMoods(r.moods) })} className={`${icon} ${entry?.rating === "love" ? on : ""}`}>
-            <PopIcon on={entry?.rating === "love"}><Heart size={18} weight={entry?.rating === "love" ? "fill" : "regular"} /></PopIcon>
-          </button>
-          <button type="button" aria-label="Not for me" title="Not for me" aria-pressed={entry?.rating === "pass"} onClick={() => { library.setRating(r.film, "pass", { moods: uiMoods(r.moods) }); onHide(); }} className={`${icon} ${entry?.rating === "pass" ? on : ""}`}>
-            <X size={18} />
-          </button>
-          <button type="button" aria-label="Not right now" title="Not right now: hide for this session only" onClick={onHide} className={icon}>
+          <SaveMenu film={r.film} meta={{ moods: uiMoods(r.moods) }} size={40} place="below" />
+          <YourTake film={r.film} entry={entry} meta={{ moods: uiMoods(r.moods) }} compact place="below" onRate={(l) => l === "pass" && onHide()} />
+          <button type="button" aria-label="Not right now" title="Not right now: hide for this session only" onClick={onHide} className={`${icon} ml-2`}>
             <Clock size={18} />
-          </button>
-          <button type="button" aria-label="Watchlist" title="Watchlist" aria-pressed={!!entry?.saved} onClick={() => library.toggleSaved(r.film, { moods: uiMoods(r.moods) })} className={`${icon} ml-2 ${entry?.saved ? on : ""}`}>
-            <PopIcon on={!!entry?.saved}>{entry?.saved ? <Check size={18} weight="bold" /> : <BookmarkSimple size={18} />}</PopIcon>
           </button>
         </div>
       </div>

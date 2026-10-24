@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import type { Film, FilmDetail } from "@/lib/types";
 import { measure, onScreen, type Fly } from "@/lib/fly";
-import { loadFilm } from "@/app/actions";
+import { fetchDetail } from "@/lib/film-cache";
 import { FilmView } from "./film-view";
 import { Flyer } from "./film-flyer";
 
@@ -44,7 +44,7 @@ function FilmOverlay({
   useEffect(() => {
     let live = true;
     scroller.current?.scrollTo({ top: 0 });
-    loadFilm(film.id)
+    fetchDetail(film.id)
       .then((d) => live && setLoaded({ id: film.id, detail: d }))
       .catch(() => {});
     return () => {
@@ -224,7 +224,7 @@ export function FilmProvider({ children }: { children: ReactNode }) {
         setFlying(null);
         setOpened({ film: st[st.length - 1], lead: 0 });
       } else if (st[st.length - 1]?.id !== id) {
-        void loadFilm(id).then((d) => {
+        void fetchDetail(id).then((d) => {
           if (!d) return;
           stack.current.push(d);
           setOpened({ film: d, lead: 0 });

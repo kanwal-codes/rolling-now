@@ -5,7 +5,6 @@ import { createStore } from "./store";
 import { gate } from "./gate";
 import { toast } from "./toast";
 
-export const VERDICTS = ["Not for me", "Fine", "Worth it", "Unforgettable"] as const;
 export type Verdict = 0 | 1 | 2 | 3;
 
 export type Entry = {
@@ -27,6 +26,13 @@ export type Level = "pass" | "like" | "love";
 /** The rating an entry stands for, whether it came from a love or pass on its own or from the verdict. */
 export const levelOf = (e?: Entry): Level | null =>
   e?.rating === "pass" ? "pass" : e?.rating === "love" ? "love" : e?.verdict === 0 ? "pass" : e?.verdict === 3 ? "love" : e?.verdict !== undefined ? "like" : null;
+
+export const LEVELS: Record<Level, string> = { pass: "Not for me", like: "Liked it", love: "Loved it" };
+/** What to call an entry's rating, or null when it has none. */
+export const ratingLabel = (e?: Entry) => {
+  const l = levelOf(e);
+  return l ? LEVELS[l] : null;
+};
 
 export type Meta = { moods?: MoodKey[]; directors?: string[] };
 
@@ -97,10 +103,6 @@ export const library = {
       level === "pass" ? { rating: "pass", verdict: e?.watched ? 0 : undefined } : level === "like" ? { watched: true, verdict: 2, rating: undefined } : { watched: true, verdict: 3, rating: "love" };
     return update(film, meta, patch, () => (level === "pass" ? "Noted. Fewer films like this" : level === "like" ? "Liked" : "Loved. Your picks will lean this way"));
   },
-  setRating: (film: Film, rating: "love" | "pass", meta: Meta = {}) =>
-    update(film, meta, { rating: cur(film)?.rating === rating ? undefined : rating }, (e) =>
-      e?.rating === "love" ? "Loved. Your picks will lean this way" : e?.rating === "pass" ? "Noted. Fewer films like this" : "Rating removed",
-    ),
   reset: () => store.set({}),
   replaceAll: (next: Record<string, Entry>) => store.set(next),
   snapshot: () => store.get(),

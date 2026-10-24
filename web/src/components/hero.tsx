@@ -3,12 +3,10 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Check, Plus } from "@phosphor-icons/react";
 import type { Film } from "@/lib/types";
 import { useFilmOpener } from "./film-provider";
-import { library, useLibrary } from "@/lib/library";
 import { useSettings } from "@/lib/settings";
-import { PopIcon } from "./pop-icon";
+import { SaveMenu } from "./save-menu";
 
 const ease = [0.16, 1, 0.3, 1] as const;
 
@@ -18,7 +16,6 @@ export function Hero({ picks }: { picks: Film[] }) {
   const [swapped, setSwapped] = useState(false); // the title only animates in when the featured film changes, never on first load
   const reduce = useReducedMotion();
   const { open, isOpen } = useFilmOpener();
-  const lib = useLibrary();
   const { noAutoplay } = useSettings();
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const film = picks[index];
@@ -93,17 +90,7 @@ export function Hero({ picks }: { picks: Film[] }) {
               >
                 Details
               </button>
-              <button
-                type="button"
-                aria-label={lib[film.id]?.saved ? `Remove ${film.title} from watchlist` : `Add ${film.title} to watchlist`}
-                aria-pressed={!!lib[film.id]?.saved}
-                onClick={() => library.toggleSaved(film)}
-                className={`grid size-12 place-items-center rounded-full ring-1 ring-white/15 backdrop-blur-md transition-colors ${
-                  lib[film.id]?.saved ? "bg-white text-black" : "bg-white/10 text-white hover:bg-white/20"
-                }`}
-              >
-                <PopIcon on={!!lib[film.id]?.saved}>{lib[film.id]?.saved ? <Check size={20} weight="bold" /> : <Plus size={20} />}</PopIcon>
-              </button>
+              <SaveMenu film={film} />
             </div>
           </motion.div>
 

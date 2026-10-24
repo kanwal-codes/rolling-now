@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { VERDICTS, useLibrary } from "@/lib/library";
+import { useLibrary } from "@/lib/library";
 import { MOODS } from "@/lib/types";
 import { buildProfile, decodeProfile, encodeProfile, headline } from "@/lib/taste";
 import { BackButton } from "./back-button";
@@ -101,7 +101,7 @@ export function TasteView() {
             <Bars title="Moods" rows={profile.moods.map((m) => ({ label: MOODS.find((x) => x.key === m.key)!.label, n: m.n }))} />
             <Bars title="Decades" rows={profile.decades.map((d) => ({ label: `${d.decade}s`, n: d.n }))} />
             {profile.directors.length > 0 && <Bars title="Directors" rows={profile.directors.map((d) => ({ label: d.name, n: d.n }))} />}
-            {profile.verdicts.some(Boolean) && <Bars title="Verdicts" rows={VERDICTS.map((label, i) => ({ label, n: profile.verdicts[i] }))} />}
+            {profile.verdicts.some(Boolean) && <Bars title="Ratings" rows={[{ label: "Not for me", n: profile.verdicts[0] }, { label: "Liked it", n: profile.verdicts[1] + profile.verdicts[2] }, { label: "Loved it", n: profile.verdicts[3] }]} />}
           </div>
 
           <p className="mt-24 text-sm font-light text-white/40">

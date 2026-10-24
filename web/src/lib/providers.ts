@@ -10,6 +10,9 @@ export async function getProviders(region: string): Promise<Provider[]> {
   const fromApi = await api<Provider[]>(`/api/providers?region=${encodeURIComponent(region)}`);
   if (fromApi?.length) return fromApi;
 
+  // The api did not answer (down, or no such record there): what follows is a stand-in, so it is kept for minutes, not hours, and the real thing takes over once the api is back.
+  cacheLife("minutes");
+
   if (!process.env.TMDB_READ_TOKEN) return SAMPLE_PROVIDERS;
   try {
     const url = new URL("https://api.themoviedb.org/3/watch/providers/movie");

@@ -109,16 +109,24 @@ export class Catalog {
     if (!m) return null;
     const f = film(m);
     const genres: string[] = m.genres ?? [];
-    const vibe = await this.vibeOf(id);
     const votes: number = m.vote_count ?? 0;
-    const directors = (await sql`select p.id, p.name from movie_person mp join person p on p.id = mp.person_id where mp.movie_id = ${id} and mp.role = 'director' order by p.name`).map((r) => ({ id: String(r.id), name: r.name as string }));
-    const cast = (await sql`select p.id, p.name, p.profile_path, mp.character from movie_person mp join person p on p.id = mp.person_id where mp.movie_id = ${id} and mp.role = 'cast' order by mp.billing limit 9`).map((r) => ({
-      id: String(r.id),
-      name: r.name as string,
-      role: (r.character ?? "") as string,
-      photo: img(r.profile_path, "w185"),
-    }));
-    const similar = await this.similar(id, genres, m.keywords ?? [], m.original_language);
+    // Everything below is independent of the rest, so it runs together: the page waits for the slowest part, not the sum of all of them.
+    const directorsP = sql`select p.id, p.name from movie_person mp join person p on p.id = mp.person_id where mp.movie_id = ${id} and mp.role = 'director' order by p.name`.then((rows) => rows.map((r) => ({ id: String(r.id), name: r.name as string })));
+    const castP = sql`select p.id, p.name, p.profile_path, mp.character from movie_person mp join person p on p.id = mp.person_id where mp.movie_id = ${id} and mp.role = 'cast' order by mp.billing limit 9`.then((rows) =>
+      rows.map((r) => ({ id: String(r.id), name: r.name as string, role: (r.character ?? "") as string, photo: img(r.profile_path, "w185") })),
+    );
+    const similarP = this.similar(id, genres, m.keywords ?? [], m.original_language);
+    const moreP = Promise.all([directorsP, castP, similarP]).then(([directors, cast, similar]) => this.moreRows(id, genres, m.original_language, similar, directors[0], cast[0]));
+    const [vibe, directors, cast, similar, more, availability, trailer, inTheatres] = await Promise.all([
+      this.vibeOf(id),
+      directorsP,
+      castP,
+      similarP,
+      moreP,
+      this.availability(id),
+      this.trailerOf(id, m.trailer_key, m.trailer_synced_at),
+      sql`select distinct region from movie_release where movie_id = ${id} and type in (2, 3) and release_date between ${dayFromNow(-45)}::date and ${isoDate(new Date())}::date order by region`.then((rows) => rows.map((r) => r.region as string)),
+    ]);
     return {
       id: f.id,
       title: f.title,
@@ -141,10 +149,11 @@ export class Catalog {
       countries: m.countries ?? [],
       moods: vibe ? moodsFromTags(vibe.moods) : moodsFromGenres(genres),
       similar,
-      more: await this.moreRows(id, genres, m.original_language, similar, directors[0], cast[0]),
-      availability: await this.availability(id),
+      more,
+      availability,
       vibe,
-      trailer: await this.trailerOf(id, m.trailer_key, m.trailer_synced_at),
+      trailer,
+      inTheatres,
     };
   }
 

@@ -6,15 +6,18 @@ import type { Film } from "@/lib/types";
 
 import { collections, useCollections } from "@/lib/collections";
 
-export const panel =
-  "pop-in absolute bottom-full left-0 z-20 mb-4 w-[min(520px,90vw)] rounded-3xl bg-black/70 p-5 text-white ring-1 ring-white/15 backdrop-blur-2xl";
+/** Menus over the page are nearly solid and heavily blurred, so the picture behind them never competes with the text. */
+export const surface = "pop-in z-30 rounded-3xl bg-[#0e0e11]/95 p-5 text-white shadow-[0_24px_64px_rgba(0,0,0,0.6)] ring-1 ring-white/15 backdrop-blur-3xl";
+export const above = "absolute bottom-full left-0 mb-4";
+export const below = "absolute left-0 top-full mt-3";
+export const panel = `${surface} ${above} w-[min(520px,90vw)]`;
 
 /** Where to keep a film: "My watchlist", which everyone has, then their own lists, then a way to start a new one. A film can be in several. */
-export function ListPanel({ film, saved, onToggleSaved }: { film: Film; saved: boolean; onToggleSaved: () => void }) {
+export function ListPanel({ film, saved, onToggleSaved, place = above }: { film: Film; saved: boolean; onToggleSaved: () => void; place?: string }) {
   const lists = Object.values(useCollections()).sort((a, b) => b.at - a.at);
   const [name, setName] = useState("");
   return (
-    <div role="dialog" aria-label="Save to" className={panel}>
+    <div role="dialog" aria-label="Save to" className={`${surface} ${place} w-[min(420px,90vw)]`}>
       <p className="mb-3 text-base font-light text-white/80">Save to</p>
       <ul className="mb-3 flex max-h-72 flex-col gap-1 overflow-y-auto">
         <li>

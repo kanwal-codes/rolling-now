@@ -1,3 +1,4 @@
+import { warmDetail } from "./film-cache";
 import type { Film } from "./types";
 
 // Where a film was opened from: the card's picture on screen. The film overlay grows this picture to fill the screen and shrinks it back on close.
@@ -30,6 +31,7 @@ export const onScreen = (r: Rect) => r.y + r.h * 0.4 > 0 && r.y + r.h * 0.6 < wi
 const warm = new Set<string>();
 /** Starts downloading the film's wide picture so it is ready when the poster grows into it. */
 export function preloadFilm(film: Film) {
+  warmDetail(film.id); // its details too, so they are ready by the time the page opens
   const url = film.backdrop ?? film.thumb;
   if (!url || warm.has(url) || typeof window === "undefined") return;
   warm.add(url);

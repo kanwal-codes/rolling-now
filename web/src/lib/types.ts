@@ -90,4 +90,6 @@ export type FilmDetail = Film & {
   vibe?: Vibe | null;
   /** YouTube key of the trailer, when there is one. */
   trailer?: string | null;
+  /** Regions where the film is in cinemas now. */
+  inTheatres?: string[];
 };

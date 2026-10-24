@@ -36,6 +36,9 @@ export async function getNew(region: string, providers: number[]): Promise<NewFi
   const fromApi = await api<NewFilms>(`/api/new?region=${encodeURIComponent(region)}&providers=${encodeURIComponent(providers.join("|"))}`);
   if (fromApi && (fromApi.nowPlaying.length || fromApi.upcoming.length || fromApi.landed.length)) return fromApi;
 
+  // The api did not answer (down, or no such record there): what follows is a stand-in, so it is kept for minutes, not hours, and the real thing takes over once the api is back.
+  cacheLife("minutes");
+
   if (!process.env.TMDB_READ_TOKEN) return sampleNew(region, providers);
   try {
     const [nowPlaying, upcoming, landed] = await Promise.all([

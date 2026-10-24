@@ -103,6 +103,20 @@ describe("catalogue sync", () => {
     expect((await sql`select id from movie`).map((r) => r.id)).toEqual([1003]);
   });
 
+  it("new releases include a hit in any language, found by discover or by trending", async () => {
+    const f = fakeTmdb([
+      ["/movie/now_playing", () => json(page(1))],
+      ["/movie/upcoming", () => json(page(1))],
+      ["/discover/movie", () => json(page(1, 1005))],
+      ["/trending/movie/week", () => json(page(1, 1006))],
+      ["/movie/1005", () => json(movie(1005, "Hope", "ko", "2026-09-09", 157, "878:Science Fiction", 90, 311, 6.8))],
+      ["/movie/1006", () => json(movie(1006, "Trending Elsewhere", "ja", "2026-10-01", 100, "18:Drama", 80, 200, 7.0))],
+    ]);
+    expect(await syncWith(f).syncNew()).toBe(2);
+    expect((await sql`select id from movie order by id`).map((r) => r.id)).toEqual([1005, 1006]);
+    expect(f.requests.some((r) => r.url.includes("/discover/movie") && decodeURIComponent(r.url).includes("with_original_language"))).toBe(false);
+  });
+
   it("stores each region's services in display order", async () => {
     const providers = { results: [{ provider_id: 9, provider_name: "Prime Video", logo_path: "/9.jpg", display_priority: 2 }, { provider_id: 8, provider_name: "Netflix", logo_path: "/8.jpg", display_priority: 1 }] };
     const f = fakeTmdb([["/watch/providers/movie", () => json(providers)]]);

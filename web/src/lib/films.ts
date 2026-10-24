@@ -70,6 +70,9 @@ export async function getHome(): Promise<Home> {
   const fromApi = await api<Home>("/api/home");
   if (fromApi?.picks.length) return fromApi;
 
+  // The api did not answer (down, or no such record there): what follows is a stand-in, so it is kept for minutes, not hours, and the real thing takes over once the api is back.
+  cacheLife("minutes");
+
   if (!process.env.TMDB_READ_TOKEN) return sampleHome;
   try {
     const week = await tm<{ results: TM[] }>("/trending/movie/week");

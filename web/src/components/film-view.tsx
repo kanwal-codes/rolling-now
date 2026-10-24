@@ -4,16 +4,15 @@ import Image from "next/image";
 import Link from "next/link";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from "motion/react";
-import { ArrowLeft, Check, Play, Plus, ShareNetwork } from "@phosphor-icons/react";
+import { ArrowLeft, Play, ShareNetwork } from "@phosphor-icons/react";
 import { MOODS, REGIONS, type Film, type FilmDetail, type Provider } from "@/lib/types";
-import { library, useLibrary } from "@/lib/library";
-import { useCollections } from "@/lib/collections";
+import { useLibrary } from "@/lib/library";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSettings } from "@/lib/settings";
 import { PosterCard } from "./poster-card";
 import { useFilmOpener } from "./film-provider";
-import { PopIcon } from "./pop-icon";
-import { ListPanel } from "./film-panels";
+import { SaveMenu } from "./save-menu";
+import { ShowtimesLink } from "./showtimes-link";
 import { YourTake } from "./your-take";
 import { ProviderLogo } from "./provider-tile";
 import { share } from "@/lib/share";
@@ -50,6 +49,14 @@ function WhereToWatch({ detail }: { detail: FilmDetail }) {
 
   return (
     <Section title="Where to watch">
+      {detail.inTheatres?.includes(region) && (
+        <div className="mb-8 grid grid-cols-[72px_1fr] items-center gap-4">
+          <h3 className="text-sm font-light text-white/50">Cinema</h3>
+          <p className="text-[15px] text-white/90">
+            In theatres now in {regionName}. <ShowtimesLink title={detail.title} className="ml-2">Showtimes near me</ShowtimesLink>
+          </p>
+        </div>
+      )}
       {groups.length === 0 ? (
         <p className="max-w-[48ch] text-lg font-light text-white/60">Not available to stream, rent or buy in {regionName} right now.</p>
       ) : (
@@ -167,8 +174,15 @@ function WatchLine({ detail }: { detail: FilmDetail }) {
   const streaming = a ? [...a.flatrate, ...a.free, ...a.ads.filter((p) => !a.free.some((f) => f.id === p.id) && !a.flatrate.some((f) => f.id === p.id))] : [];
   const mine = streaming.filter((p) => services.includes(p.id));
   const shown = (mine.length ? mine : streaming).slice(0, 4);
+  const inCinemas = !!detail.inTheatres?.includes(region);
   return (
     <div className="mt-8">
+      {inCinemas && (
+        <div className="mb-6">
+          <p className="text-sm font-light text-white/50">In theatres now</p>
+          <ShowtimesLink title={detail.title} className="mt-2 !text-white">Showtimes near me</ShowtimesLink>
+        </div>
+      )}
       <p className="text-sm font-light text-white/50">{mine.length ? "On your services" : streaming.length ? `Streaming in ${country}` : `In ${country}`}</p>
       {shown.length > 0 ? (
         <ul className="mt-3 flex flex-wrap gap-2">
@@ -305,27 +319,11 @@ export function FilmView({
 }) {
   const reduce = useReducedMotion();
   const entry = useLibrary()[film.id];
-  const saved = !!entry?.saved;
-  const inList = Object.values(useCollections()).some((l) => l.films.some((f) => f.id === film.id));
-  const kept = saved || inList;
   const moods = detail?.moods ?? [];
   const taste = { moods, directors: detail?.directors.map((d) => d.name) };
   const { go } = useFilmOpener();
-  const [open, setOpen] = useState<"list" | null>(null);
   const [castOpen, setCastOpen] = useState(false);
   const [trailerOpen, setTrailerOpen] = useState(false);
-  const actions = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: PointerEvent) => !actions.current?.contains(e.target as Node) && setOpen(null);
-    const key = (e: KeyboardEvent) => e.key === "Escape" && (e.stopPropagation(), setOpen(null));
-    document.addEventListener("pointerdown", down);
-    window.addEventListener("keydown", key, true);
-    return () => {
-      document.removeEventListener("pointerdown", down);
-      window.removeEventListener("keydown", key, true);
-    };
-  }, [open]);
 
   // The scroll stage: on wide screens the hero stays pinned while scrolling swaps the scene on top of the picture.
   const stage = useRef<HTMLDivElement>(null);
@@ -442,18 +440,8 @@ export function FilmView({
               <p className="mt-5 max-w-[42ch] text-xl font-light leading-relaxed text-white/90">{detail?.tagline ?? film.tagline}</p>
             )}
           </motion.div>
-          <motion.div {...reveal(0.5)} ref={actions} className="relative mt-9 flex flex-wrap items-center gap-3">
-                        {open === "list" && <ListPanel film={film} saved={saved} onToggleSaved={() => library.toggleSaved(film, taste)} />}
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              aria-expanded={open === "list"}
-              onClick={() => setOpen(open === "list" ? null : "list")}
-              className="flex h-12 items-center gap-2 whitespace-nowrap rounded-full bg-white px-7 text-[15px] font-medium text-black transition-transform active:scale-[0.98]"
-            >
-              <PopIcon on={kept}>{kept ? <Check size={18} weight="bold" /> : <Plus size={18} weight="bold" />}</PopIcon>
-              {saved ? "On your watchlist" : inList ? "In your lists" : "Add to watchlist"}
-            </button>
+          <motion.div {...reveal(0.5)} className="relative mt-9 flex flex-wrap items-center gap-3">
+            <SaveMenu film={film} meta={taste} variant="button" />
             {detail?.trailer && (
               <button type="button" onClick={() => setTrailerOpen(true)} className="flex h-12 items-center gap-2 whitespace-nowrap rounded-full bg-white/10 px-6 text-[15px] text-white ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-white/20">
                 <Play size={16} weight="fill" />

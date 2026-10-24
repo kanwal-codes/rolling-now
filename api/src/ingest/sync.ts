@@ -56,7 +56,7 @@ export class CatalogueSync {
     return this.fetch([...ids].slice(0, o.limit), o.force ? 0 : 7);
   }
 
-  /** Upcoming, now playing and recent releases in hi/en, refreshed daily. */
+  /** Upcoming, now playing, recent and trending releases, in any language (a Korean hit belongs here as much as an English one), refreshed daily. */
   async syncNew(): Promise<number> {
     const ids = new Set<number>();
     for (const region of this.regions) {
@@ -67,12 +67,13 @@ export class CatalogueSync {
     }
     for (let page = 1; page <= 5; page++) {
       const res = await this.tmdb.discover(
-        { with_original_language: "en|hi", "primary_release_date.gte": dayFromNow(-90), "primary_release_date.lte": dayFromNow(120), sort_by: "popularity.desc", include_adult: "false" },
+        { "primary_release_date.gte": dayFromNow(-90), "primary_release_date.lte": dayFromNow(120), sort_by: "popularity.desc", include_adult: "false" },
         page,
       );
       res.results.forEach((s) => ids.add(s.id));
     }
-    return this.fetch([...ids], 1);
+    for (let page = 1; page <= 2; page++) (await this.tmdb.trending(page)).results.forEach((s) => ids.add(s.id));
+    return this.fetch([...ids], 1, true);
   }
 
   /** Which streaming services exist in each region, in TMDB's display order. */
@@ -83,7 +84,8 @@ export class CatalogueSync {
     }
   }
 
-  private async fetch(ids: number[], freshDays: number): Promise<number> {
+  /** The catalogue proper is English and Hindi; films that are new or trending are kept in any language, so a hit from anywhere can be opened. */
+  private async fetch(ids: number[], freshDays: number, anyLanguage = false): Promise<number> {
     const skip = freshDays > 0 ? await this.writer.freshIds(ids, freshDays) : new Set<number>();
     const todo = ids.filter((id) => !skip.has(id));
     console.log(`${todo.length} films to fetch (${skip.size} already fresh)`);
@@ -91,7 +93,7 @@ export class CatalogueSync {
     for (const id of todo) {
       try {
         const movie = await this.tmdb.movie(id);
-        if (movie && LANGUAGES.includes(movie.original_language ?? "")) {
+        if (movie && (anyLanguage || LANGUAGES.includes(movie.original_language ?? ""))) {
           await this.writer.upsert(mapMovie(movie, this.regions));
           done++;
         }

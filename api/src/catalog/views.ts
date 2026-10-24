@@ -99,6 +99,8 @@ export interface FilmDetail {
   vibe: Vibe | null;
   /** YouTube key of the best trailer, when there is one. */
   trailer: string | null;
+  /** Regions where the film is in cinemas now (released in the last 45 days, theatrically). */
+  inTheatres: string[];
 }
 
 export interface NewFilms {

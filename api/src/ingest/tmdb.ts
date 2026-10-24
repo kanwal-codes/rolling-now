@@ -100,6 +100,10 @@ export class TmdbClient {
     return this.need(this.get<TmdbPage<TmdbSummary>>("/movie/upcoming", { region, page: String(page) }));
   }
 
+  trending(page: number) {
+    return this.need(this.get<TmdbPage<TmdbSummary>>("/trending/movie/week", { page: String(page) }));
+  }
+
   /** One call with everything the catalogue stores. Null when TMDB has no such film. */
   movie(id: number) {
     return this.get<TmdbMovie>(`/movie/${id}`, { append_to_response: "credits,keywords,release_dates,watch/providers,images", include_image_language: "en,null" });

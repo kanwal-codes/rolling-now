@@ -173,6 +173,12 @@ describe("catalogue api", () => {
     expect(ca.rent.map((p: { name: string }) => p.name)).toEqual(["Prime Video"]);
   });
 
+  it("a film knows which regions it is in cinemas in", async () => {
+    // In the fixtures 1003 opened in theatres twenty days ago, and 1004 is from 1962.
+    expect((await get("/api/movies/1003")).json.inTheatres).toEqual(expect.arrayContaining(["CA"]));
+    expect((await get("/api/movies/1004")).json.inTheatres).toEqual([]); // an old film is not in cinemas
+  });
+
   it("providers are listed in display order", async () => {
     await t.services.writer.upsertRegionProviders("CA", [
       { provider_id: 9, provider_name: "Prime Video", logo_path: "/9.jpg", display_priority: 2 },
