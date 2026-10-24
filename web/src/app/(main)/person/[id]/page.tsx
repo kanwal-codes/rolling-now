@@ -9,7 +9,9 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
   const p = await getPerson(id);
   if (!p) notFound();
   const born = [p.born && new Date(`${p.born}T12:00:00`).toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric" }), p.place].filter(Boolean).join(", ");
-  const bio = p.bio.length > 900 ? `${p.bio.slice(0, p.bio.lastIndexOf(" ", 900))}…` : p.bio;
+  // A long biography is cut after a whole sentence, so it never ends mid-thought.
+  const stop = p.bio.lastIndexOf(". ", 900);
+  const bio = p.bio.length <= 900 ? p.bio : stop > 300 ? p.bio.slice(0, stop + 1) : `${p.bio.slice(0, p.bio.lastIndexOf(" ", 900))}…`;
 
   return (
     <main className="mx-auto min-h-[100dvh] max-w-[1280px] px-10 pb-32 pt-32 lg:px-16">

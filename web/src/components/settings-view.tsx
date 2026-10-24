@@ -120,9 +120,9 @@ export function SettingsView() {
           </Row>
         </Section>
 
-        <Section title="Your taste">
+        <Section title="Preferences">
           <Row label="Likes and dislikes" hint="Genres to skip, favourite actors, countries, era and length. Shapes your picks and Ask straight away.">
-            <Link href="/preferences" className={btn}>Edit your taste</Link>
+            <Link href="/preferences" className={btn}>Edit preferences</Link>
           </Row>
         </Section>
 

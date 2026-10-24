@@ -12,7 +12,7 @@ import { useSettings } from "@/lib/settings";
 
 const items = [
   { href: "/profile", label: "Profile", Icon: UserCircle },
-  { href: "/preferences", label: "Your taste", Icon: SlidersHorizontal },
+  { href: "/preferences", label: "Preferences", Icon: SlidersHorizontal },
   { href: "/taste", label: "Taste profile", Icon: ChartBar },
   { href: "/services", label: "My services", Icon: Television },
   { href: "/settings", label: "Settings", Icon: GearSix },

@@ -104,13 +104,21 @@ export function ForYouPage() {
         </Link>
       </div>
       {!active ? (
-        <p className="max-w-[56ch] text-xl font-light text-white/70">
-          Sign in, or{" "}
-          <Link href="/preferences" className={tune}>
-            tell us what you like
-          </Link>
-          , and your picks will show up here.
-        </p>
+        <div className="max-w-[48ch] py-8">
+          <p className="text-4xl font-extralight leading-tight tracking-tight text-white/80">Sign in and your picks start here.</p>
+          <p className="mt-4 text-lg font-light text-white/50">Love, save and rate a few films and this page fits you better with every one.</p>
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <Link href="/sign-up" className="rounded-full bg-white px-7 py-3 text-[15px] font-medium text-black transition-transform active:scale-[0.98]">
+              Create an account
+            </Link>
+            <Link href="/sign-in" className="rounded-full px-7 py-3 text-[15px] text-white/85 ring-1 ring-white/20 hover:bg-white/10">
+              Sign in
+            </Link>
+            <Link href="/preferences" className={`${tune} ml-3`}>
+              Or tell us what you like
+            </Link>
+          </div>
+        </div>
       ) : !feed ? (
         <p className="text-xl font-light text-white/60">Getting your picks ready.</p>
       ) : !feed.personalised || !rows.length ? (

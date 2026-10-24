@@ -7,7 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { VERDICTS, useLibrary } from "@/lib/library";
 import { MOODS } from "@/lib/types";
 import { buildProfile, decodeProfile, encodeProfile, headline } from "@/lib/taste";
-import { Reel } from "./pill-nav";
+import { BackButton } from "./back-button";
 
 function Bars({ title, rows }: { title: string; rows: { label: string; n: number }[] }) {
   const max = Math.max(1, ...rows.map((r) => r.n));
@@ -48,12 +48,10 @@ export function TasteView() {
 
   return (
     <main className="mx-auto min-h-[100dvh] max-w-[1280px] px-10 pb-32 pt-10 lg:px-16">
-      <header className="flex items-center justify-between">
-        <Link href="/" aria-label="Rolling Now home" className="grid size-12 place-items-center rounded-full bg-black/40 text-white ring-1 ring-white/10">
-          <Reel className="size-6" />
-        </Link>
-        {!shared && (
-          <button type="button" onClick={copy} disabled={!line} className="rounded-full bg-white px-7 py-3 text-[15px] font-medium text-black transition-transform active:scale-[0.98] disabled:opacity-30">
+      <header className="flex items-center justify-end">
+        <BackButton />
+        {!shared && !!line && (
+          <button type="button" onClick={copy} className="rounded-full bg-white px-7 py-3 text-[15px] font-medium text-black transition-transform active:scale-[0.98]">
             {copied ? "Link copied" : "Copy share link"}
           </button>
         )}

@@ -10,6 +10,11 @@ const COLS = "m.id, m.title, m.release_date, m.runtime, m.overview, m.tagline, m
 const MOOD_MATCH = "((t.movie_id is not null and t.moods && ?::text[]) or (t.movie_id is null and m.genres && ?::text[]))";
 const PAGE_SIZE = 60;
 const STREAMING = ["flatrate", "free", "ads"];
+/** A tier or resold channel of a service ("Netflix Standard with Ads", "Crave Amazon Channel"), not a service of its own. */
+const TIER = / (with ads|amazon channel|apple tv channel|premium|basic|standard)\b/i;
+/** The listing without tiers whose service is listed too, so a film shows "Netflix" rather than Netflix twice over. */
+const withoutTiers = <T extends { name: string }>(list: T[]): T[] =>
+  list.filter((p) => !(TIER.test(p.name) && list.some((o) => o !== p && (p.name.startsWith(o.name) || (/channel/i.test(p.name) && !TIER.test(o.name) && !/channel/i.test(o.name))))));
 const BASE = "https://image.tmdb.org/t/p/";
 
 /** TMDB image URLs. Paths under /sample/ are served by the web app itself (dev seed data). */
@@ -68,13 +73,22 @@ export class Catalog {
   async home(): Promise<Home> {
     const { sql } = this;
     const picks = await sql.unsafe(`select ${COLS} from movie m where m.backdrop_path is not null and coalesce(m.overview, '') <> '' and m.vote_count >= 200 order by m.popularity desc nulls last limit 6`);
-    const trending = await sql.unsafe(`select ${COLS} from movie m where m.poster_path is not null order by m.popularity desc nulls last limit 24`);
+    // The strip above, the trending row and the mood rows show different films. A small catalogue cannot afford that, so a row that would be nearly empty keeps its repeats.
+    const shown = new Set<number>(picks.map((r) => r.id as number));
+    const fresh = (rows: Row[], size: number) => {
+      const unseen = rows.filter((r) => !shown.has(r.id as number));
+      const take = (unseen.length >= 8 ? unseen : rows).slice(0, size);
+      for (const r of take) shown.add(r.id as number);
+      return take;
+    };
+    const trending = fresh(await sql.unsafe(`select ${COLS} from movie m where m.poster_path is not null order by m.popularity desc nulls last limit 30`), 24);
+    // The popular films fit several moods, so the narrow moods choose first.
     const moods: Record<string, Film[]> = {};
-    for (const [mood, genres] of Object.entries(GENRE_MOODS)) {
+    for (const mood of ["romantic", "eerie", "tense", "cozy", "thoughtful", "lively"]) {
       const rows = await new Builder()
-        .add(`select ${COLS} from movie m left join movie_tag t on t.movie_id = m.id where m.poster_path is not null and ${MOOD_MATCH} and m.vote_count >= 400 and m.vote_average >= 6.5 order by m.popularity desc nulls last limit 20`, TAG_MOODS[mood], genres)
+        .add(`select ${COLS} from movie m left join movie_tag t on t.movie_id = m.id where m.poster_path is not null and ${MOOD_MATCH} and m.vote_count >= 400 and m.vote_average >= 6.5 order by m.popularity desc nulls last limit 300`, TAG_MOODS[mood], GENRE_MOODS[mood])
         .run(sql);
-      moods[mood] = rows.map((r) => film(r));
+      moods[mood] = fresh(rows, 20).map((r) => film(r));
     }
     return { source: "tmdb", picks: picks.map((r) => film(r)), trending: trending.map((r) => film(r)), moods };
   }
@@ -151,11 +165,12 @@ export class Catalog {
       genres.length ? q(`select ${COLS} from movie m where ${where} and m.vote_count >= 3000 and m.vote_average >= 7.8 and not (m.genres && $2::text[]) order by md5(m.id::text || $1::text) limit 30`, [id, genres]) : Promise.resolve([]),
     ]);
     const lower = (g: string) => g.toLowerCase();
+    const hasMix = mix.filter((f) => f.id !== String(id)).length >= 4; // the single-genre rows only stand in when there is no mix of the two
     const rows: MoreRow[] = [
       { id: "like", title: "More like this", reason: "Close in feel", films: similar },
       { id: "mix", title: g1 && g2 ? `More ${lower(g1)} and ${lower(g2)}` : "", reason: g1 && g2 ? `Films that are both ${lower(g1)} and ${lower(g2)}` : "", films: mix },
-      { id: "genre-1", title: g1 ? `More ${lower(g1)}` : "", reason: g1 ? `Popular ${lower(g1)} films` : "", films: first },
-      { id: "genre-2", title: g2 ? `More ${lower(g2)}` : "", reason: g2 ? `Popular ${lower(g2)} films` : "", films: second },
+      { id: "genre-1", title: g1 && !hasMix ? `More ${lower(g1)}` : "", reason: g1 ? `Popular ${lower(g1)} films` : "", films: first },
+      { id: "genre-2", title: g2 && !hasMix ? `More ${lower(g2)}` : "", reason: g2 ? `Popular ${lower(g2)} films` : "", films: second },
       { id: "director", title: director ? `More from ${director.name}` : "", reason: director ? `Also directed by ${director.name}` : "", films: byDirector },
       { id: "lead", title: lead ? `More with ${lead.name}` : "", reason: lead ? `${lead.name} in other films` : "", films: byLead },
       { id: "different", title: "Something completely different", reason: genres.length ? `Nothing like ${genres.map(lower).join(", ")}, but loved` : "Loved by a lot of people", films: different },
@@ -214,7 +229,7 @@ export class Catalog {
       byRegion.set(r.region, kinds);
     }
     const out: Record<string, Availability> = {};
-    for (const [region, k] of byRegion) out[region] = { flatrate: k.flatrate ?? [], free: k.free ?? [], ads: k.ads ?? [], rent: k.rent ?? [], buy: k.buy ?? [] };
+    for (const [region, k] of byRegion) out[region] = { flatrate: withoutTiers(k.flatrate ?? []), free: withoutTiers(k.free ?? []), ads: withoutTiers(k.ads ?? []), rent: withoutTiers(k.rent ?? []), buy: withoutTiers(k.buy ?? []) };
     return out;
   }
 
@@ -235,7 +250,8 @@ export class Catalog {
     const sort = s.sort ?? "popular";
     if (sort === "rating") b.add(" and m.vote_count >= 1000 order by m.vote_average desc nulls last, m.vote_count desc");
     else if (sort === "newest") b.add(" order by m.release_date desc nulls last");
-    else if (text) b.add(" order by greatest(similarity(m.title, ?), case when m.title ilike ? then 0.5 else 0 end) desc, m.popularity desc nulls last", q, like);
+    // Films named like the query come first; films matched only through a person (a director, a cast member) follow, most popular first.
+    else if (text) b.add(" order by case when m.title ilike ? then greatest(similarity(m.title, ?), 0.5) when similarity(m.title, ?) >= 0.3 then similarity(m.title, ?) else 0 end desc, m.popularity desc nulls last", like, q, q, q);
     else b.add(" order by m.popularity desc nulls last");
     b.add(` limit ${PAGE_SIZE} offset ${Math.max(0, s.page ?? 0) * PAGE_SIZE}`);
     return (await b.run(this.sql)).map((r) => film(r));
@@ -255,7 +271,8 @@ export class Catalog {
     const theatrical = `select ${COLS}, min(r.release_date)::text as d from movie m join movie_release r on r.movie_id = m.id where r.region = $1 and r.type in (2, 3) and m.poster_path is not null and `;
     const dated = (r: Row) => film(r, { date: r.d });
     const nowPlaying = await sql.unsafe(`${theatrical}r.release_date between $2::date and $3::date group by m.id order by m.popularity desc nulls last limit 20`, [region, dayFromNow(-45), today]);
-    const upcoming = await sql.unsafe(`${theatrical}r.release_date > $2::date group by m.id order by min(r.release_date), m.popularity desc nulls last limit 36`, [region, today]);
+    // The most talked-about releases of the next few months, shown in date order, so unknown titles do not fill the list.
+    const upcoming = (await sql.unsafe(`${theatrical}r.release_date > $2::date and r.release_date <= $3::date group by m.id order by m.popularity desc nulls last limit 36`, [region, today, dayFromNow(120)])).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
     const landed = providers.length
       ? await sql.unsafe(
           `select ${COLS}, m.release_date::text as d from movie m where m.poster_path is not null and m.release_date between $2::date and $3::date and exists (select 1 from movie_provider mpv where mpv.movie_id = m.id and mpv.region = $1 and mpv.provider_id = any($4::int[]) and mpv.kind = any($5::text[])) order by m.release_date desc limit 24`,
@@ -304,8 +321,13 @@ export class Catalog {
   }
 
   async providers(region: string): Promise<Provider[]> {
-    const rows = await this.sql`select p.id, p.name, p.logo_path from provider p join provider_region pr on pr.provider_id = p.id where pr.region = ${region} order by pr.display_priority nulls last, p.name limit 36`;
-    return rows.map((r) => ({ id: r.id, name: r.name, logo: img(r.logo_path, "w92") }));
+    // The services with the most streamable films here come first. Tiers and resold channels ("... with Ads", "... Amazon Channel") are left out, as the service itself is listed.
+    const rows = await this.sql`select p.id, p.name, p.logo_path from provider p join provider_region pr on pr.provider_id = p.id left join movie_provider mp on mp.provider_id = p.id and mp.region = pr.region and mp.kind = any(${STREAMING}) where pr.region = ${region} group by p.id, p.name, p.logo_path, pr.display_priority order by count(mp.movie_id) desc, pr.display_priority nulls last, p.name limit 60`;
+    const seen = new Set<string>();
+    return rows
+      .filter((r) => !TIER.test(r.name) && !seen.has(r.name) && !!seen.add(r.name))
+      .slice(0, 30)
+      .map((r) => ({ id: r.id, name: r.name, logo: img(r.logo_path, "w92") }));
   }
 }
 

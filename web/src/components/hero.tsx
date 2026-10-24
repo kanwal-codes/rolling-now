@@ -128,7 +128,7 @@ export function Hero({ picks }: { picks: Film[] }) {
         </div>
 
         <div className="mt-14">
-          <h2 className="mb-4 text-sm font-normal text-white/60">Top picks for you</h2>
+          <h2 className="mb-4 text-sm font-normal text-white/60">Popular right now</h2>
           <div className="no-scrollbar -mx-2 flex gap-4 overflow-x-auto px-2 pb-3 pt-1">
             {picks.map((p, i) => (
               <motion.button

@@ -15,7 +15,7 @@ export const TAG_MOODS: Record<string, string[]> = {
   romantic: ["romantic"],
   thoughtful: ["thought-provoking", "inspiring", "melancholic"],
   tense: ["tense", "adrenaline", "dark"],
-  eerie: ["eerie", "dark"],
+  eerie: ["eerie"],
 };
 
 const pick = (map: Record<string, string[]>, have: string[]) =>
