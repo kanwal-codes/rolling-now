@@ -26,6 +26,7 @@ export function TrailerDialog({ videoKey, title, onClose }: { videoKey: string; 
           title={`${title}, trailer`}
           allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
           allowFullScreen
+          referrerPolicy="strict-origin-when-cross-origin"
           className="absolute inset-0 size-full"
         />
       </div>

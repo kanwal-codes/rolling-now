@@ -12,9 +12,11 @@ const PAGE_SIZE = 60;
 const STREAMING = ["flatrate", "free", "ads"];
 /** A tier or resold channel of a service ("Netflix Standard with Ads", "Crave Amazon Channel"), not a service of its own. */
 const TIER = / (with ads|amazon channel|apple tv channel|premium|basic|standard)\b/i;
+/** The service a listing belongs to: "Netflix Standard with Ads" and "Paramount+ Amazon Channel" are "netflix" and "paramount plus". */
+const serviceOf = (name: string) => name.toLowerCase().replace(/\+/g, " plus").replace(/\s*(standard with ads|basic with ads|with ads|amazon channel|apple tv channel|premium|basic|standard)\b/g, "").replace(/\s+/g, " ").trim();
 /** The listing without tiers whose service is listed too, so a film shows "Netflix" rather than Netflix twice over. */
-const withoutTiers = <T extends { name: string }>(list: T[]): T[] =>
-  list.filter((p) => !(TIER.test(p.name) && list.some((o) => o !== p && (p.name.startsWith(o.name) || (/channel/i.test(p.name) && !TIER.test(o.name) && !/channel/i.test(o.name))))));
+const withoutTiers = <T extends { name: string }>(list: T[], among: T[] = list): T[] =>
+  list.filter((p) => !(TIER.test(p.name) && among.some((o) => o !== p && !TIER.test(o.name) && serviceOf(o.name) === serviceOf(p.name))));
 const BASE = "https://image.tmdb.org/t/p/";
 
 /** TMDB image URLs. Paths under /sample/ are served by the web app itself (dev seed data). */
@@ -230,7 +232,12 @@ export class Catalog {
       byRegion.set(r.region, kinds);
     }
     const out: Record<string, Availability> = {};
-    for (const [region, k] of byRegion) out[region] = { flatrate: withoutTiers(k.flatrate ?? []), free: withoutTiers(k.free ?? []), ads: withoutTiers(k.ads ?? []), rent: withoutTiers(k.rent ?? []), buy: withoutTiers(k.buy ?? []) };
+    for (const [region, k] of byRegion) {
+      // A tier counts as a duplicate of its service wherever the service streams, so "Netflix" under subscription hides "Netflix Standard with Ads" under ads.
+      const streaming = [...(k.flatrate ?? []), ...(k.free ?? []), ...(k.ads ?? [])];
+      const own = (list: Provider[] = []) => withoutTiers(list, streaming);
+      out[region] = { flatrate: own(k.flatrate), free: own(k.free), ads: own(k.ads), rent: withoutTiers(k.rent ?? []), buy: withoutTiers(k.buy ?? []) };
+    }
     return out;
   }
 
@@ -315,8 +322,11 @@ export class Catalog {
   private async trailerOf(id: number, key: string | null, syncedAt: unknown): Promise<string | null> {
     if (key || syncedAt || !this.tmdb.enabled) return key ?? null;
     try {
-      const found = ((await this.tmdb.videos(id))?.results ?? []).filter((v) => v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser"));
-      found.sort((a, b) => Number(b.type === "Trailer") - Number(a.type === "Trailer") || Number(!!b.official) - Number(!!a.official) || (b.published_at ?? "").localeCompare(a.published_at ?? ""));
+      // Not the audio-described, captioned or signed versions, which are for a particular audience, nor trailers for a re-release or a different cut.
+      const odd = /audio.?describ|described|captioned|sign language|\bASL\b|\bAD\b|re-?release|anniversary|restor|imax|teaser|behind the scenes|featurette|clip/i;
+      const found = ((await this.tmdb.videos(id))?.results ?? []).filter((v) => v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser") && !odd.test(v.name ?? ""));
+      const rank = (v: { name?: string; type: string; official?: boolean }) => Number(/official trailer/i.test(v.name ?? "")) * 4 + Number(v.type === "Trailer") * 2 + Number(!!v.official);
+      found.sort((a, b) => rank(b) - rank(a) || (b.published_at ?? "").localeCompare(a.published_at ?? ""));
       const best = found[0]?.key ?? null;
       await this.sql`update movie set trailer_key = ${best}, trailer_synced_at = now() where id = ${id}`;
       return best;

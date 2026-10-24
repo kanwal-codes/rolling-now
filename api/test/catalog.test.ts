@@ -150,9 +150,11 @@ describe("catalogue api", () => {
       calls++;
       return new Response(JSON.stringify({ results: [
         { key: "teaser1", site: "YouTube", type: "Teaser", official: true, published_at: "2024-01-01" },
+        { key: "described1", site: "YouTube", type: "Trailer", name: "Audio Described Official Trailer", official: true, published_at: "2024-04-01" },
+        { key: "reissue1", site: "YouTube", type: "Trailer", name: "25th Anniversary Official Trailer", official: true, published_at: "2024-05-01" },
         { key: "vimeo1", site: "Vimeo", type: "Trailer", official: true },
         { key: "fan1", site: "YouTube", type: "Trailer", official: false, published_at: "2024-03-01" },
-        { key: "official1", site: "YouTube", type: "Trailer", official: true, published_at: "2024-02-01" },
+        { key: "official1", site: "YouTube", type: "Trailer", name: "Official Trailer", official: true, published_at: "2024-02-01" },
       ] }));
     }) as unknown as typeof fetch;
     const catalog = new Catalog(sql, new TmdbClient({ readToken: "t", baseUrl: "https://tmdb.test/3", requestsPerSecond: 0 }, fetchImpl));
@@ -160,6 +162,15 @@ describe("catalogue api", () => {
     expect((await catalog.detail(1001))!.trailer).toBe("official1");
     expect(calls).toBe(1);
     expect((await get("/api/movies/1002")).json.trailer).toBeNull(); // the test app has no TMDB token
+  });
+
+  it("a film shows a streaming service once, not again under its ad tier or a reseller channel", async () => {
+    await sql`insert into provider (id, name) values (8, 'Netflix'), (1796, 'Netflix Standard with Ads'), (9, 'Prime Video'), (119, 'Prime Video Amazon Channel') on conflict do nothing`;
+    await sql`insert into movie_provider (movie_id, region, provider_id, kind) values (1001, 'CA', 8, 'flatrate'), (1001, 'CA', 1796, 'ads'), (1001, 'CA', 119, 'flatrate'), (1001, 'CA', 9, 'rent') on conflict do nothing`;
+    const ca = (await get("/api/movies/1001")).json.availability.CA;
+    expect(ca.flatrate.map((p: { name: string }) => p.name).sort()).toEqual(["Netflix", "Prime Video Amazon Channel"]); // "Prime Video" itself is only for rent here, so its channel stays
+    expect(ca.ads).toEqual([]);
+    expect(ca.rent.map((p: { name: string }) => p.name)).toEqual(["Prime Video"]);
   });
 
   it("providers are listed in display order", async () => {
