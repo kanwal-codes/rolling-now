@@ -22,6 +22,12 @@ export type Entry = {
   watchedAt?: number;
 };
 
+export type Level = "pass" | "like" | "love";
+
+/** The rating an entry stands for, whether it came from a love or pass on its own or from the verdict. */
+export const levelOf = (e?: Entry): Level | null =>
+  e?.rating === "pass" ? "pass" : e?.rating === "love" ? "love" : e?.verdict === 0 ? "pass" : e?.verdict === 3 ? "love" : e?.verdict !== undefined ? "like" : null;
+
 export type Meta = { moods?: MoodKey[]; directors?: string[] };
 
 const store = createStore<Record<string, Entry>>("rolling-now.library", {});
@@ -70,11 +76,27 @@ export const library = {
     update(film, meta, { saved: !cur(film)?.saved }, (e) => (e?.saved ? "Added to your watchlist" : "Removed from your watchlist")),
   toggleRemind: (film: Film) =>
     update(film, {}, { remind: !cur(film)?.remind }, (e) => (e?.remind ? "Added to reminders. It shows in New once it is out" : "Reminder removed")),
-  toggleWatched: (film: Film, meta: Meta = {}) =>
-    update(film, meta, cur(film)?.watched ? { watched: false, verdict: undefined } : { watched: true }, (e) => (e?.watched ? "Marked as watched" : "Removed from watched")),
-  // A verdict implies watched, and the two extremes also count as Loved / Not for me.
-  setVerdict: (film: Film, verdict: Verdict, meta: Meta = {}) =>
-    update(film, meta, { watched: true, verdict, rating: verdict === 3 ? "love" : verdict === 0 ? "pass" : undefined }, () => `Rated: ${VERDICTS[verdict]}`),
+  // Unmarking drops what only makes sense for a film you watched (liked, loved), and keeps a "not for me".
+  toggleWatched: (film: Film, meta: Meta = {}) => {
+    const e = cur(film);
+    return update(
+      film,
+      meta,
+      e?.watched ? { watched: false, verdict: undefined, rating: e.verdict === 3 ? undefined : e.rating } : { watched: true },
+      (next) => (next?.watched ? "Marked as watched" : "Removed from watched"),
+    );
+  },
+  /**
+   * How you rate a film: not for me, liked, or loved. Liking or loving one means you have seen it, so it is marked watched; "not for me" can be said of a film
+   * you have not seen. Choosing the rating already given takes it back.
+   */
+  rate: (film: Film, level: Level, meta: Meta = {}) => {
+    const e = cur(film);
+    if (levelOf(e) === level) return update(film, meta, { verdict: undefined, rating: undefined }, () => "Rating removed");
+    const patch: Partial<Entry> =
+      level === "pass" ? { rating: "pass", verdict: e?.watched ? 0 : undefined } : level === "like" ? { watched: true, verdict: 2, rating: undefined } : { watched: true, verdict: 3, rating: "love" };
+    return update(film, meta, patch, () => (level === "pass" ? "Noted. Fewer films like this" : level === "like" ? "Liked" : "Loved. Your picks will lean this way"));
+  },
   setRating: (film: Film, rating: "love" | "pass", meta: Meta = {}) =>
     update(film, meta, { rating: cur(film)?.rating === rating ? undefined : rating }, (e) =>
       e?.rating === "love" ? "Loved. Your picks will lean this way" : e?.rating === "pass" ? "Noted. Fewer films like this" : "Rating removed",

@@ -4,15 +4,17 @@ import Image from "next/image";
 import Link from "next/link";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from "motion/react";
-import { ArrowLeft, Check, Heart, ListPlus, Play, Plus, ShareNetwork, X } from "@phosphor-icons/react";
+import { ArrowLeft, Check, Play, Plus, ShareNetwork } from "@phosphor-icons/react";
 import { MOODS, REGIONS, type Film, type FilmDetail, type Provider } from "@/lib/types";
-import { VERDICTS, library, useLibrary } from "@/lib/library";
+import { library, useLibrary } from "@/lib/library";
+import { useCollections } from "@/lib/collections";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSettings } from "@/lib/settings";
 import { PosterCard } from "./poster-card";
 import { useFilmOpener } from "./film-provider";
 import { PopIcon } from "./pop-icon";
-import { ListPanel, VerdictPanel } from "./film-panels";
+import { ListPanel } from "./film-panels";
+import { YourTake } from "./your-take";
 import { ProviderLogo } from "./provider-tile";
 import { share } from "@/lib/share";
 import { TrailerDialog } from "./trailer-dialog";
@@ -304,12 +306,12 @@ export function FilmView({
   const reduce = useReducedMotion();
   const entry = useLibrary()[film.id];
   const saved = !!entry?.saved;
-  const watched = !!entry?.watched;
-  const rating = entry?.rating ?? null;
+  const inList = Object.values(useCollections()).some((l) => l.films.some((f) => f.id === film.id));
+  const kept = saved || inList;
   const moods = detail?.moods ?? [];
   const taste = { moods, directors: detail?.directors.map((d) => d.name) };
   const { go } = useFilmOpener();
-  const [open, setOpen] = useState<"verdict" | "list" | null>(null);
+  const [open, setOpen] = useState<"list" | null>(null);
   const [castOpen, setCastOpen] = useState(false);
   const [trailerOpen, setTrailerOpen] = useState(false);
   const actions = useRef<HTMLDivElement>(null);
@@ -383,10 +385,11 @@ export function FilmView({
       <button
         type="button"
         onClick={onBack}
-        className="film-chrome fixed left-10 top-6 z-30 flex items-center gap-2 rounded-full bg-black/40 py-3 pl-4 pr-5 text-[15px] text-white ring-1 ring-white/10 backdrop-blur-xl transition-colors hover:bg-black/60"
+        aria-label="Back"
+        title="Back"
+        className="film-chrome fixed left-10 top-6 z-30 grid size-12 place-items-center rounded-full bg-black/40 text-white ring-1 ring-white/10 backdrop-blur-xl transition-colors hover:bg-black/60"
       >
-        <ArrowLeft size={18} />
-        Back
+        <ArrowLeft size={20} />
       </button>
 
       <div ref={stage} className="relative z-10 lg:h-[200dvh]">
@@ -440,56 +443,29 @@ export function FilmView({
             )}
           </motion.div>
           <motion.div {...reveal(0.5)} ref={actions} className="relative mt-9 flex flex-wrap items-center gap-3">
-            {open === "verdict" && <VerdictPanel film={film} entry={entry} meta={taste} onClose={() => setOpen(null)} />}
-            {open === "list" && <ListPanel film={film} />}
+                        {open === "list" && <ListPanel film={film} saved={saved} onToggleSaved={() => library.toggleSaved(film, taste)} />}
             <button
               type="button"
-              onClick={() => library.toggleSaved(film, taste)}
-              className="flex items-center gap-2 whitespace-nowrap rounded-full bg-white px-7 py-3.5 text-[15px] font-medium text-black transition-transform active:scale-[0.98]"
+              aria-haspopup="dialog"
+              aria-expanded={open === "list"}
+              onClick={() => setOpen(open === "list" ? null : "list")}
+              className="flex h-12 items-center gap-2 whitespace-nowrap rounded-full bg-white px-7 text-[15px] font-medium text-black transition-transform active:scale-[0.98]"
             >
-              <PopIcon on={!!saved}>{saved ? <Check size={18} weight="bold" /> : <Plus size={18} weight="bold" />}</PopIcon>
-              {saved ? "On your watchlist" : "Add to watchlist"}
+              <PopIcon on={kept}>{kept ? <Check size={18} weight="bold" /> : <Plus size={18} weight="bold" />}</PopIcon>
+              {saved ? "On your watchlist" : inList ? "In your lists" : "Add to watchlist"}
             </button>
             {detail?.trailer && (
-              <button type="button" onClick={() => setTrailerOpen(true)} className="flex items-center gap-2 whitespace-nowrap rounded-full bg-white/10 px-6 py-3.5 text-[15px] text-white ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-white/20">
+              <button type="button" onClick={() => setTrailerOpen(true)} className="flex h-12 items-center gap-2 whitespace-nowrap rounded-full bg-white/10 px-6 text-[15px] text-white ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-white/20">
                 <Play size={16} weight="fill" />
                 Trailer
               </button>
             )}
-            <button
-              type="button"
-              aria-label="Add to a list"
-              title="Add to a list"
-              aria-expanded={open === "list"}
-              onClick={() => setOpen(open === "list" ? null : "list")}
-              className={`${round} ${open === "list" ? "!bg-white !text-black" : ""}`}
-            >
-              <ListPlus size={20} />
-            </button>
-            <button
-              type="button"
-              aria-label="Watched"
-              title="Watched"
-              aria-pressed={watched}
-              aria-expanded={open === "verdict"}
-              onClick={() => {
-                if (!watched) library.toggleWatched(film, taste);
-                setOpen(open === "verdict" ? null : "verdict");
-              }}
-              className={`${round} ${watched ? "!bg-white !text-black" : ""}`}
-            >
-              <Check size={20} />
-            </button>
-            <button type="button" aria-label="Loved it" title="Loved it" aria-pressed={rating === "love"} onClick={() => library.setRating(film, "love", taste)} className={`${round} ${rating === "love" ? "!bg-white !text-black" : ""}`}>
-              <PopIcon on={rating === "love"}><Heart size={20} weight={rating === "love" ? "fill" : "regular"} /></PopIcon>
-            </button>
-            <button type="button" aria-label="Not for me" title="Not for me" aria-pressed={rating === "pass"} onClick={() => library.setRating(film, "pass", taste)} className={`${round} ${rating === "pass" ? "!bg-white !text-black" : ""}`}>
-              <X size={20} />
-            </button>
             <button type="button" aria-label="Share this film" title="Share this film" onClick={() => share(`${location.origin}/film/${film.id}`, film.title, film.thumb ?? film.poster)} className={round}>
               <ShareNetwork size={20} />
             </button>
-            {entry?.verdict !== undefined && <span className="ml-2 text-[15px] font-light text-white/75">{VERDICTS[entry.verdict]}</span>}
+            {/* What you did with the film, apart from what to do with it. */}
+            <span aria-hidden="true" className="mx-1 hidden h-8 w-px bg-white/20 sm:block" />
+            <YourTake film={film} entry={entry} meta={taste} />
           </motion.div>
           </div>
 

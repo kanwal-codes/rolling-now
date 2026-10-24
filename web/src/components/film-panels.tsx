@@ -3,59 +3,29 @@
 import { useState } from "react";
 import { Check, Plus } from "@phosphor-icons/react";
 import type { Film } from "@/lib/types";
-import { VERDICTS, library, type Entry, type Meta, type Verdict } from "@/lib/library";
+
 import { collections, useCollections } from "@/lib/collections";
 
 export const panel =
   "pop-in absolute bottom-full left-0 z-20 mb-4 w-[min(520px,90vw)] rounded-3xl bg-black/70 p-5 text-white ring-1 ring-white/15 backdrop-blur-2xl";
 
-export function VerdictPanel({ film, entry, meta, onClose }: { film: Film; entry?: Entry; meta: Meta; onClose: () => void }) {
-  return (
-    <div role="dialog" aria-label="Your verdict" className={panel}>
-      <p className="mb-4 text-base font-light text-white/80">How was it?</p>
-      <div className="grid grid-cols-4 gap-2">
-        {VERDICTS.map((label, i) => {
-          const on = entry?.verdict === i;
-          return (
-            <button
-              key={label}
-              type="button"
-              aria-pressed={on}
-              onClick={() => {
-                library.setVerdict(film, i as Verdict, meta);
-                onClose();
-              }}
-              className={`rounded-2xl px-2 py-4 text-[15px] leading-tight ring-1 transition-colors ${on ? "bg-white text-black ring-white" : "text-white/90 ring-white/20 hover:bg-white/10"}`}
-            >
-              {label}
-            </button>
-          );
-        })}
-      </div>
-      {entry?.watched && (
-        <button
-          type="button"
-          onClick={() => {
-            library.toggleWatched(film, meta);
-            onClose();
-          }}
-          className="mt-4 text-sm text-white/55 underline decoration-white/25 underline-offset-4 hover:text-white"
-        >
-          Mark as not watched
-        </button>
-      )}
-    </div>
-  );
-}
-
-export function ListPanel({ film }: { film: Film }) {
+/** Where to keep a film: "My watchlist", which everyone has, then their own lists, then a way to start a new one. A film can be in several. */
+export function ListPanel({ film, saved, onToggleSaved }: { film: Film; saved: boolean; onToggleSaved: () => void }) {
   const lists = Object.values(useCollections()).sort((a, b) => b.at - a.at);
   const [name, setName] = useState("");
   return (
-    <div role="dialog" aria-label="Add to a list" className={panel}>
-      <p className="mb-3 text-base font-light text-white/80">Add to a list</p>
+    <div role="dialog" aria-label="Save to" className={panel}>
+      <p className="mb-3 text-base font-light text-white/80">Save to</p>
+      <ul className="mb-3 flex max-h-72 flex-col gap-1 overflow-y-auto">
+        <li>
+          <button type="button" aria-pressed={saved} onClick={onToggleSaved} className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-[15px] font-medium text-white hover:bg-white/10">
+            <span>My watchlist</span>
+            {saved && <Check size={16} weight="bold" className="text-white" />}
+          </button>
+        </li>
+      </ul>
       {lists.length > 0 && (
-        <ul className="mb-3 flex max-h-56 flex-col gap-1 overflow-y-auto">
+        <ul className="mb-3 flex max-h-56 flex-col gap-1 overflow-y-auto border-t border-white/10 pt-3">
           {lists.map((l) => {
             const has = l.films.some((f) => f.id === film.id);
             return (

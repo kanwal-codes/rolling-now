@@ -21,10 +21,11 @@ export function BackButton({ fallback = "/", escape = true }: { fallback?: strin
     <button
       type="button"
       onClick={back}
-      className="fixed left-10 top-6 z-30 flex items-center gap-2 rounded-full bg-black/40 py-3 pl-4 pr-5 text-[15px] text-white ring-1 ring-white/10 backdrop-blur-xl hover:bg-black/60"
+      aria-label="Back"
+      title="Back"
+      className="fixed left-10 top-6 z-30 grid size-12 place-items-center rounded-full bg-black/40 text-white ring-1 ring-white/10 backdrop-blur-xl hover:bg-black/60"
     >
-      <ArrowLeft size={18} />
-      Back
+      <ArrowLeft size={20} />
     </button>
   );
 }

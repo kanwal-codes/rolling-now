@@ -1,0 +1,105 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Check } from "@phosphor-icons/react";
+import type { Film } from "@/lib/types";
+import { levelOf, library, type Entry, type Level, type Meta } from "@/lib/library";
+import { PopIcon } from "./pop-icon";
+import { panel } from "./film-panels";
+import { HeartBroken, HeartOne, HeartsTwo } from "./rating-icons";
+
+const icon = (level: Level | null, size: number) =>
+  level === "pass" ? <HeartBroken size={size} filled /> : level === "like" ? <HeartOne size={size} filled /> : level === "love" ? <HeartsTwo size={size} filled /> : <HeartOne size={size} />;
+
+const OPTIONS: { level: Level; label: string; hint: string; Glyph: typeof HeartOne }[] = [
+  { level: "pass", label: "Not for me", hint: "Fewer films like this", Glyph: HeartBroken },
+  { level: "like", label: "Liked it", hint: "Fine, worth watching", Glyph: HeartOne },
+  { level: "love", label: "Loved it", hint: "More films like this", Glyph: HeartsTwo },
+];
+
+/**
+ * Two separate things. Seen is a switch: faint when you have not seen the film, filled when you have. The rating is one heart; pressing it opens three choices:
+ * a broken heart (not for me), one heart (liked it) and two hearts (loved it). Liking or loving a film marks it seen, since you could not otherwise; "not for me"
+ * does not, because you can pass on a film you never watched.
+ */
+export function YourTake({ film, entry, meta }: { film: Film; entry?: Entry; meta: Meta }) {
+  const seen = !!entry?.watched;
+  const level = levelOf(entry);
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopImmediatePropagation();
+      setOpen(false);
+    };
+    document.addEventListener("pointerdown", down);
+    window.addEventListener("keydown", key, true);
+    return () => {
+      document.removeEventListener("pointerdown", down);
+      window.removeEventListener("keydown", key, true);
+    };
+  }, [open]);
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-pressed={seen}
+        title={seen ? "You have seen this. Press to undo" : "Mark as seen"}
+        onClick={() => library.toggleWatched(film, meta)}
+        className={`flex items-center gap-2 whitespace-nowrap h-12 rounded-full px-5 text-[15px] ring-1 backdrop-blur-md transition-colors ${seen ? "bg-white text-black ring-white" : "bg-transparent text-white/80 ring-white/25 hover:bg-white/10"}`}
+      >
+        <PopIcon on={seen}>
+          <Check size={18} weight={seen ? "bold" : "regular"} />
+        </PopIcon>
+        {seen ? "Seen" : "Mark as seen"}
+      </button>
+
+      <div ref={box} className="relative">
+        {open && (
+          <div role="menu" aria-label="Rate this film" className={`${panel} !w-[min(300px,90vw)] !p-2`}>
+            {OPTIONS.map((o) => {
+              const on = level === o.level;
+              return (
+                <button
+                  key={o.level}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={on}
+                  onClick={() => {
+                    library.rate(film, o.level, meta);
+                    setOpen(false);
+                  }}
+                  className={`flex w-full items-center gap-4 rounded-2xl px-4 py-3 text-left transition-colors ${on ? "bg-white text-black" : "text-white hover:bg-white/10"}`}
+                >
+                  <span className={`grid size-11 shrink-0 place-items-center rounded-full ${on ? "bg-black/10" : "bg-white/10"}`}>
+                    <o.Glyph size={26} filled={on} />
+                  </span>
+                  <span>
+                    <span className="block text-[15px] font-medium">{o.label}</span>
+                    <span className={`block text-sm font-light ${on ? "text-black/60" : "text-white/50"}`}>{o.hint}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <button
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-label={level === "pass" ? "Your rating: not for me" : level === "like" ? "Your rating: liked it" : level === "love" ? "Your rating: loved it" : "Rate this film"}
+          title={level === "pass" ? "Not for me" : level === "like" ? "Liked it" : level === "love" ? "Loved it" : "Rate this film"}
+          onClick={() => setOpen((o) => !o)}
+          className={`grid h-12 min-w-12 place-items-center rounded-full px-3 ring-1 backdrop-blur-md transition-colors ${level ? "bg-white text-black ring-white" : "bg-white/10 text-white ring-white/15 hover:bg-white/20"}`}
+        >
+          <PopIcon on={!!level}>{icon(level, 24)}</PopIcon>
+        </button>
+      </div>
+    </>
+  );
+}
