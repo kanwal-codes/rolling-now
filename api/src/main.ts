@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { supabaseConfigured } from "./auth.ts";
 import { migrate } from "./db.ts";
+import { refresh } from "./refresh.ts";
 import app, { cfg, services, sql } from "./index.ts";
 
 const applied = await migrate(sql);
@@ -17,14 +18,7 @@ if (cfg.scheduleEnabled) {
     next.setHours(3, 0, 0, 0);
     if (next.getTime() <= Date.now()) next.setDate(next.getDate() + 1);
     setTimeout(async () => {
-      if (services.tmdb.enabled) {
-        try {
-          await services.sync.syncProviders();
-          await services.sync.syncNew();
-        } catch (e) {
-          console.warn(`Nightly refresh failed: ${(e as Error).message}`);
-        }
-      }
+      console.log(`Nightly refresh: ${JSON.stringify(await refresh(services, 20 * 60_000))}`);
       nightly();
     }, next.getTime() - Date.now()).unref();
   };

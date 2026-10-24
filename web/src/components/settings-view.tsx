@@ -140,7 +140,9 @@ export function SettingsView() {
 
         <Section title="Your data">
           <p className="max-w-[60ch] text-[15px] font-light leading-relaxed text-white/55">
-            Everything you save lives in this browser only: your library, lists, reminders and settings. Nothing is sent to a server. Export it to move to another browser or keep a backup.
+            {account.signedIn
+              ? "Your library, lists, reminders and settings are saved to your account, and kept on this device too. Export downloads a copy of what is on this device."
+              : "You are not signed in, so your library, lists, reminders and settings live in this browser only and nothing is sent to a server. Create an account to keep them on every device."}
           </p>
           <Row label="Export" hint="Downloads a JSON file.">
             <button type="button" onClick={exportData} className={btn}>Download my data</button>

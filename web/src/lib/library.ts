@@ -64,7 +64,7 @@ export const library = {
   toggleSaved: (film: Film, meta: Meta = {}) =>
     update(film, meta, { saved: !cur(film)?.saved }, (e) => (e?.saved ? "Added to your watchlist" : "Removed from your watchlist")),
   toggleRemind: (film: Film) =>
-    update(film, {}, { remind: !cur(film)?.remind }, (e) => (e?.remind ? "We will remind you" : "Reminder removed")),
+    update(film, {}, { remind: !cur(film)?.remind }, (e) => (e?.remind ? "Added to reminders. It shows in New once it is out" : "Reminder removed")),
   toggleWatched: (film: Film, meta: Meta = {}) =>
     update(film, meta, cur(film)?.watched ? { watched: false, verdict: undefined } : { watched: true }, (e) => (e?.watched ? "Marked as watched" : "Removed from watched")),
   // A verdict implies watched, and the two extremes also count as Loved / Not for me.

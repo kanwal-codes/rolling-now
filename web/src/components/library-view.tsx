@@ -17,7 +17,7 @@ type FilmTab = Exclude<Tab, "taste" | "lists">;
 const copy: Record<FilmTab, { title: string; body: string }> = {
   watchlist: { title: "Nothing on your watchlist yet.", body: "Open any film and choose Add to watchlist. It will wait for you here." },
   loved: { title: "No loved films yet.", body: "Tap the heart on a film you loved and Rolling Now will start to learn your taste." },
-  reminders: { title: "No reminders yet.", body: "Tap Remind me on anything in Coming soon and it will wait for you here." },
+  reminders: { title: "No reminders yet.", body: "Tap Remind me on anything in Coming soon and it will wait for you here, then show up in New once it is out." },
   watched: { title: "Nothing marked as watched.", body: "Mark films you have seen so they stop showing up in your picks." },
 };
 

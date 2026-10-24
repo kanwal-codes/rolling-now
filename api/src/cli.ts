@@ -3,11 +3,12 @@ import { runEval } from "./chat/eval.ts";
 import { loadConfig } from "./config.ts";
 import { connect, migrate } from "./db.ts";
 import { defaultOptions } from "./ingest/sync.ts";
+import { refresh } from "./refresh.ts";
 import { buildServices } from "./services.ts";
 
 /**
  * Runs a job from the command line, then exits:  npm run job -- sync-catalogue --limit=2000 --min-year=2015
- * Ingest jobs (need TMDB_READ_TOKEN): sync-catalogue, sync-new, sync-providers.
+ * Ingest jobs (need TMDB_READ_TOKEN): sync-catalogue, sync-new, sync-providers. refresh: the nightly run (providers, new releases, then tags and embeddings for what arrived).
  * Enrichment jobs (need LLM keys): pilot-tags, tag-movies, embed-movies. Quality check: eval-chat. migrate: just apply any new migrations (what a deploy runs).
  */
 const { positionals, values } = parseArgs({ allowPositionals: true, strict: false });
@@ -40,6 +41,7 @@ try {
         break;
       }
       case "migrate": console.log(applied.length ? "Migrated." : "Already up to date."); break;
+      case "refresh": console.log(JSON.stringify(await refresh(s, 20 * 60_000))); break;
       case "sync-new": await s.sync.syncNew(); break;
       case "sync-providers": await s.sync.syncProviders(); break;
       case "pilot-tags": {
@@ -55,7 +57,7 @@ try {
       case "embed-movies": console.log("EMBEDDED", await s.enrich.embedMovies(num("limit", Number.MAX_SAFE_INTEGER))); break;
       case "eval-chat": console.log(await runEval(s.chat, sql, str("golden", "eval/golden.json"), str("out", "/tmp/eval-chat.json"))); break;
       default:
-        console.error(`Unknown job '${job ?? ""}'. Use sync-catalogue, sync-new, sync-providers, pilot-tags, tag-movies, embed-movies or eval-chat.`);
+        console.error(`Unknown job '${job ?? ""}'. Use sync-catalogue, refresh, sync-new, sync-providers, pilot-tags, tag-movies, embed-movies or eval-chat.`);
         code = 2;
     }
   }

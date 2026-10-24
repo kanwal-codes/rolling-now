@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getPerson } from "@/lib/person";
@@ -45,6 +46,14 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
       </p>
     </main>
   );
+}
+
+export async function generateMetadata({ params }: PageProps<"/person/[id]">): Promise<Metadata> {
+  const p = await getPerson((await params).id);
+  if (!p) return { title: "Not found · Rolling Now" };
+  const title = `${p.name} · Rolling Now`;
+  const description = p.bio ? `${p.bio.slice(0, p.bio.lastIndexOf(" ", 180) > 0 ? p.bio.lastIndexOf(" ", 180) : 180)}…` : `Films with ${p.name}.`;
+  return { title, description, openGraph: { title, description, type: "profile", images: p.photo ? [p.photo] : undefined }, twitter: { title, description, images: p.photo ? [p.photo] : undefined } };
 }
 
 export default function Page({ params }: PageProps<"/person/[id]">) {

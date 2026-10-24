@@ -21,6 +21,18 @@ beforeEach(async () => {
   await put(t.services, movie(1004, "Old Classic", "en", "1962-05-05", 88, "18:Drama", 5, 1500, 8.0, null, noOffers()), ALL);
 });
 
+describe("nightly refresh", () => {
+  const cron = testApp(sql, { cronSecret: "s3cret" });
+  it("answers only to the cron secret", async () => {
+    expect((await cron.get("/api/jobs/refresh")).status).toBe(401);
+    expect((await cron.get("/api/jobs/refresh", "wrong")).status).toBe(401);
+    expect((await get("/api/jobs/refresh", "s3cret")).status).toBe(401); // no secret configured: the route is off
+    const ok = await cron.get("/api/jobs/refresh", "s3cret");
+    expect(ok.status).toBe(200);
+    expect(ok.json).toEqual({ skipped: "TMDB_READ_TOKEN is not set" }); // the test app has no TMDB token
+  });
+});
+
 describe("catalogue api", () => {
   it("home has picks, trending by popularity and mood rows", async () => {
     const { status, json } = await get("/api/home");

@@ -6,6 +6,9 @@ import { MagnifyingGlass, X } from "@phosphor-icons/react";
 import { MOODS, type Film } from "@/lib/types";
 import type { SearchParams } from "@/lib/search";
 import { useSettings } from "@/lib/settings";
+import Image from "next/image";
+import Link from "next/link";
+import type { PersonHit } from "@/app/actions";
 import { PosterCard } from "./poster-card";
 
 const decades = ["1920", "1930", "1940", "1950", "1960", "2020", "2010", "2000", "1990", "1980", "1970"].sort((a, b) => Number(b) - Number(a));
@@ -24,7 +27,7 @@ function Select({ label, value, onChange, children }: { label: string; value: st
   );
 }
 
-export function SearchView({ params, films }: { params: SearchParams; films: Film[] }) {
+export function SearchView({ params, films, people }: { params: SearchParams; films: Film[]; people: PersonHit[] }) {
   const router = useRouter();
   const path = usePathname();
   const mine = useSettings();
@@ -119,6 +122,27 @@ export function SearchView({ params, films }: { params: SearchParams; films: Fil
           </button>
         )}
       </div>
+
+      {people.length > 0 && (
+        <section aria-label="People" className="mt-10">
+          <h2 className="text-sm font-normal text-white/50">People</h2>
+          <ul className="no-scrollbar mt-4 flex gap-4 overflow-x-auto pb-2">
+            {people.map((p) => (
+              <li key={p.id} className="shrink-0">
+                <Link href={`/person/${p.id}`} className="flex w-[300px] items-center gap-4 rounded-[18px] bg-white/[0.06] p-3 pr-5 ring-1 ring-white/10 transition-colors hover:bg-white/[0.1]">
+                  <span className="relative size-16 shrink-0 overflow-hidden rounded-full bg-surface">
+                    {p.photo ? <Image src={p.photo} alt="" fill sizes="64px" className="object-cover" /> : <span className="absolute inset-0 grid place-items-center text-lg text-white/40">{p.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}</span>}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-lg font-light">{p.name}</span>
+                    {p.known && <span className="block truncate text-sm font-light text-white/50">{p.known}</span>}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <p className="mt-10 text-sm font-light text-white/50" aria-live="polite">
         {films.length} {films.length === 1 ? "film" : "films"}

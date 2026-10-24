@@ -77,14 +77,14 @@ export const sqlForTests = (): Sql => connect(inject("dbUrl"), { max: 4 });
 export const resetDb = (sql: Sql) => sql`truncate movie, person, provider, app_user, chat_log cascade`;
 
 /** Everything wired against the test database, with the model and embeddings stubbed. Sign-in accepts a token that is just a user id. */
-export function testApp(sql: Sql, overrides: { intent?: IntentParser; embeddings?: EmbeddingClient } = {}) {
+export function testApp(sql: Sql, overrides: { intent?: IntentParser; embeddings?: EmbeddingClient; cronSecret?: string } = {}) {
   const cfg = loadConfig({});
   const services = buildServices(cfg, sql, overrides);
   const verify = async (token: string): Promise<Claims> => {
     if (token.startsWith("bad")) throw new Error("not a valid token");
     return { sub: token };
   };
-  const app = createApp(services, verify);
+  const app = createApp(services, verify, overrides.cronSecret);
   const call = async (method: string, path: string, opts: { as?: string; body?: unknown; headers?: Record<string, string> } = {}) => {
     const res = await app.request(path, {
       method,

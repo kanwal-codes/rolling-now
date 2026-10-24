@@ -146,7 +146,7 @@ export function NewView() {
           </section>
 
           <p className="mt-24 text-sm font-light text-white/40">
-            {films.source === "sample" ? "Sample data: these release dates are illustrative." : "Release data from TMDB. Availability from JustWatch."} Reminders stay in this browser and appear in your Library.
+            {films.source === "sample" ? "Sample data: these release dates are illustrative." : "Release data from TMDB. Availability from JustWatch."} A film you set a reminder for is kept in your Library, and moves to “Out now, from your reminders” here once it is out.
           </p>
         </>
       )}

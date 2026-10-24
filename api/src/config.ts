@@ -11,6 +11,8 @@ export interface Config {
   tmdb: { readToken: string; baseUrl: string; requestsPerSecond: number };
   regions: string[];
   scheduleEnabled: boolean;
+  /** Vercel Cron sends this as a bearer token to the refresh route. Empty turns the route off. */
+  cronSecret: string;
   anthropic: Provider;
   cerebras: Provider;
   openai: Provider;
@@ -71,6 +73,7 @@ export function loadConfig(env: Env = process.env): Config {
     tmdb: { readToken: env.TMDB_READ_TOKEN ?? "", baseUrl: "https://api.themoviedb.org/3", requestsPerSecond: 25 },
     regions: (env.INGEST_REGIONS ?? "CA,IN,US,GB").split(",").map((r) => r.trim()).filter(Boolean),
     scheduleEnabled: env.INGEST_SCHEDULE === "true",
+    cronSecret: env.CRON_SECRET ?? "",
     anthropic: { apiKey: env.ANTHROPIC_API_KEY ?? "", model: "claude-haiku-5-5", baseUrl: "" },
     cerebras: { apiKey: env.CEREBRAS_API_KEY ?? "", model: "gpt-oss-120b", baseUrl: "https://api.cerebras.ai/v1" },
     openai: { apiKey: env.OPENAI_API_KEY ?? "", model: "text-embedding-3-small", baseUrl: "https://api.openai.com/v1" },

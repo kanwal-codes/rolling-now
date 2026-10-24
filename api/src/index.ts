@@ -12,4 +12,4 @@ export const cfg = loadConfig();
 export const sql = connect(cfg.databaseUrl, { max: process.env.VERCEL ? 3 : 10 });
 export const services = buildServices(cfg, sql);
 
-export default createApp(services, supabaseVerifier(cfg.supabaseUrl));
+export default createApp(services, supabaseVerifier(cfg.supabaseUrl), cfg.cronSecret);

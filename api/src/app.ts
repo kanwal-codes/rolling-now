@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { streamSSE } from "hono/streaming";
 import { getConnInfo } from "@hono/node-server/conninfo";
@@ -8,6 +9,7 @@ import { history, type AgentRequest, type Card, type Sink } from "./chat/agent.t
 import { offTopic, REFUSAL_CHIPS } from "./chat/guard.ts";
 import { emptyCriteria } from "./chat/criteria.ts";
 import { HttpError, badRequest, notFound } from "./http.ts";
+import { refresh } from "./refresh.ts";
 import { preferencesOf } from "./personalize/preferences.ts";
 import type { Services } from "./services.ts";
 import type { Claims } from "./user/service.ts";
@@ -56,7 +58,7 @@ function ids(s: string | undefined): number[] {
 }
 
 /** The routes. Everything is public except /api/me, which needs a valid login token. */
-export function createApp(s: Services, verify: Verify) {
+export function createApp(s: Services, verify: Verify, cronSecret = "") {
   const app = new Hono<Env>();
 
   app.onError((err, c) => {
@@ -65,6 +67,14 @@ export function createApp(s: Services, verify: Verify) {
     return c.json({ status: 500, message: "Something went wrong" }, 500);
   });
   app.notFound((c) => c.json({ status: 404, message: "Not found" }, 404));
+
+  // The nightly refresh, called by Vercel Cron with "Authorization: Bearer $CRON_SECRET". Off when CRON_SECRET is not set. It sits before the sign-in check below, which would take that bearer for a login token.
+  app.get("/api/jobs/refresh", async (c) => {
+    const given = Buffer.from(c.req.header("authorization") ?? "");
+    const want = Buffer.from(`Bearer ${cronSecret}`);
+    if (!cronSecret || given.length !== want.length || !timingSafeEqual(given, want)) return c.json({ status: 401, message: "Not allowed." }, 401);
+    return c.json(await refresh(s, 200_000));
+  });
 
   // A login token is checked wherever one is sent; a bad one is a 401, not a quiet fall-back to a visitor.
   app.use("/api/*", async (c, next) => {
@@ -143,7 +153,7 @@ export function createApp(s: Services, verify: Verify) {
 
   app.get("/api/new", async (c) => c.json(await s.catalog.news(c.req.query("region") ?? "CA", ids(c.req.query("providers")))));
 
-  /** Up to 8 people matching what was typed, the most credited first. */
+  /** Up to 8 people with a name or a word of one starting with what was typed ("nolan" finds Christopher Nolan), the most credited first. */
   app.get("/api/people/search", async (c) => {
     const q = c.req.query("q");
     if (q === undefined) throw badRequest("q is required");
@@ -151,7 +161,7 @@ export function createApp(s: Services, verify: Verify) {
     if (text.length < 2 || text.length > 60) return c.json([]);
     const rows = await s.sql`
       select p.id, p.name, p.known_for, p.profile_path from person p
-      where lower(p.name) like ${likeEscape(text.toLowerCase()) + "%"} escape '\\' or similarity(p.name, ${text}) > 0.35
+      where lower(p.name) like ${likeEscape(text.toLowerCase()) + "%"} escape '\\' or lower(p.name) like ${"% " + likeEscape(text.toLowerCase()) + "%"} escape '\\' or similarity(p.name, ${text}) > 0.35
       order by (select count(*) from movie_person mp where mp.person_id = p.id) desc limit 8`;
     return c.json(rows.map((r) => ({ id: r.id, name: r.name, known: r.known_for, photo: r.profile_path ? `https://image.tmdb.org/t/p/w185${r.profile_path}` : null })));
   });

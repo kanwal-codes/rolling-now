@@ -20,5 +20,11 @@
     "api/index.js": {
       "maxDuration": 300
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/jobs/refresh",
+      "schedule": "0 8 * * *"
+    }
+  ]
 }

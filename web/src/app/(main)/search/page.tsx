@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { searchFilms, type SearchParams } from "@/lib/search";
+import { searchPeople } from "@/app/actions";
 import { SearchView } from "@/components/search-view";
 
 async function Body({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -14,9 +15,11 @@ async function Body({ searchParams }: { searchParams: Promise<Record<string, str
     region: one("region"),
     providers: one("providers"),
   };
-  const films = await searchFilms(params);
-  return <SearchView params={params} films={films} />;
+  const [films, people] = await Promise.all([searchFilms(params), searchPeople(params.q ?? "")]);
+  return <SearchView params={params} films={films} people={people} />;
 }
+
+export const metadata = { title: "Search · Rolling Now" };
 
 export default function Page({ searchParams }: PageProps<"/search">) {
   return (
