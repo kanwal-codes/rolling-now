@@ -22,7 +22,7 @@ export function ServicesView() {
   const items = list?.region === region ? list.items : null;
 
   return (
-    <main className="mx-auto min-h-[100dvh] max-w-[1280px] px-10 pb-32 pt-40 lg:px-16">
+    <main className="mx-auto min-h-[100dvh] max-w-[1280px] px-4 md:px-10 pb-32 pt-40 lg:px-16">
       <h1 className="text-6xl font-extralight tracking-tight">My services</h1>
       <p className="mt-5 max-w-[56ch] text-xl font-light leading-relaxed text-white/70">
         Tell us where you watch. Film pages will show what you can stream right now, and Search can limit itself to your services.

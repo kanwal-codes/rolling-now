@@ -159,7 +159,7 @@ export function createApp(s: Services, verify: Verify, cronSecret = "") {
     return c.json(list);
   });
 
-  app.get("/api/new", async (c) => c.json(await s.catalog.news(c.req.query("region") ?? "CA", ids(c.req.query("providers")))));
+  app.get("/api/new", async (c) => c.json(await s.catalog.news(c.req.query("region") ?? "CA", ids(c.req.query("providers")), c.req.query("order") === "popular")));
 
   /** Up to 8 people with a name or a word of one starting with what was typed ("nolan" finds Christopher Nolan), the most credited first. */
   app.get("/api/people/search", async (c) => {

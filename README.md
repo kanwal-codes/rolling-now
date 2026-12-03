@@ -46,6 +46,14 @@ npm run job -- eval-chat --golden=eval/golden.json --out=/tmp/eval-chat.json   #
 
 Tagging uses Claude Haiku 5.5 (about 1,500 input tokens and 140 output tokens per film, so the whole catalogue costs a few dollars). Films that fail (usually rate limits) are simply picked up by the next run. Hand-reviewed tags (`movie_tag.reviewed`) are never overwritten.
 
+### Awards
+
+TMDB has no awards, so they come from a committed file, `api/src/catalog/awards.json`: how many Oscars each film won and was nominated for (Wikipedia's list of Academy Award-winning films), plus category names and BAFTA, Golden Globe, Filmfare, National Film Award and Cannes wins (Wikidata, which has gaps, so those are named and never counted). Rebuild it after a ceremony, check the diff, and deploy the api. It only reads the database, to learn which films exist (every Oscar winner is included either way; other awards only for films in that database):
+
+```bash
+cd api && DATABASE_URL=postgres://... npm run awards   # about half an hour; writes nothing unless every request succeeded
+```
+
 ### Chat
 
 `POST /api/chat` with `{message, criteria?, excludeIds?}` returns `{criteria, reply, results[{film, reasons, explanation, moods}], clarification, notes}`. Claude turns the message into structured criteria; the catalogue and plain ranking code choose the films; Claude only phrases one sentence per film from the supplied facts, with a template fallback. `POST /api/chat/search` re-runs edited criteria without the model parsing anything.

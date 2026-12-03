@@ -67,7 +67,7 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
   ][kind];
 
   return (
-    <div className="mx-auto flex min-h-[100dvh] max-w-[1280px] flex-col px-10 py-10 lg:px-16">
+    <div className="mx-auto flex min-h-[100dvh] max-w-[1280px] flex-col px-4 md:px-10 py-10 lg:px-16">
       <header className="flex items-center justify-between">
         <Link href="/" aria-label="Rolling Now home" className="grid size-12 place-items-center rounded-full bg-black/40 text-white ring-1 ring-white/10">
           <Reel className="size-6" />

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import type { Film, FilmDetail } from "@/lib/types";
 import { measure, onScreen, type Fly } from "@/lib/fly";
-import { fetchDetail } from "@/lib/film-cache";
+import { fetchDetail, lastOpened } from "@/lib/film-cache";
 import { FilmView } from "./film-view";
 import { Flyer } from "./film-flyer";
 
@@ -151,6 +151,7 @@ export function FilmProvider({ children }: { children: ReactNode }) {
 
   const open = useCallback(
     (film: Film, o?: Origin) => {
+      lastOpened.set({ id: film.id, title: film.title });
       if (!pushed.current) {
         stack.current = [film];
         scrollY.current = window.scrollY;

@@ -1,5 +1,6 @@
 import { inject } from "vitest";
 import { createApp } from "../src/app.ts";
+import { Awards } from "../src/catalog/awards.ts";
 import { loadConfig } from "../src/config.ts";
 import { connect, type Sql } from "../src/db.ts";
 import { dayFromNow } from "../src/dates.ts";
@@ -77,9 +78,10 @@ export const sqlForTests = (): Sql => connect(inject("dbUrl"), { max: 4 });
 export const resetDb = (sql: Sql) => sql`truncate movie, person, provider, app_user, chat_log cascade`;
 
 /** Everything wired against the test database, with the model and embeddings stubbed. Sign-in accepts a token that is just a user id. */
-export function testApp(sql: Sql, overrides: { intent?: IntentParser; embeddings?: EmbeddingClient; cronSecret?: string } = {}) {
+export function testApp(sql: Sql, overrides: { intent?: IntentParser; embeddings?: EmbeddingClient; cronSecret?: string; awards?: Awards } = {}) {
   const cfg = loadConfig({});
-  const services = buildServices(cfg, sql, overrides);
+  // no awards unless a test brings its own, so the real file never leaks into expectations
+  const services = buildServices(cfg, sql, { ...overrides, awards: overrides.awards ?? new Awards({ built: "", films: {} }) });
   const verify = async (token: string): Promise<Claims> => {
     if (token.startsWith("bad")) throw new Error("not a valid token");
     return { sub: token };

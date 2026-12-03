@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check } from "@phosphor-icons/react";
+import { gate } from "@/lib/gate";
 import type { Film } from "@/lib/types";
 import { levelOf, library, type Entry, type Level, type Meta } from "@/lib/library";
 import { PopIcon } from "./pop-icon";
@@ -96,7 +97,7 @@ export function YourTake({ film, entry, meta, compact, place = "above", onRate }
           aria-expanded={open}
           aria-label={level === "pass" ? "Your rating: not for me" : level === "like" ? "Your rating: liked it" : level === "love" ? "Your rating: loved it" : "Rate this film"}
           title={level === "pass" ? "Not for me" : level === "like" ? "Liked it" : level === "love" ? "Loved it" : "Rate this film"}
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => (open || gate.pass()) && setOpen((o) => !o)} // a signed-out visitor is asked to sign in before the choices
           className={`grid place-items-center rounded-full ring-1 ${compact ? "size-10" : "h-12 min-w-12 px-3"} backdrop-blur-md transition-colors ${level ? "bg-white text-black ring-white" : "bg-white/10 text-white ring-white/15 hover:bg-white/20"}`}
         >
           <PopIcon on={!!level}>{icon(level, compact ? 20 : 24)}</PopIcon>

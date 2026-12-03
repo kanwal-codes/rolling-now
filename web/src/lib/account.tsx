@@ -7,6 +7,7 @@ import { gate } from "./gate";
 import { library } from "./library";
 import { collections } from "./collections";
 import { settings } from "./settings";
+import { lastOpened } from "./film-cache";
 import { suspendSync } from "./sync-state";
 import { SignInPrompt } from "@/components/sign-in-prompt";
 
@@ -62,6 +63,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     library.reset();
     collections.reset();
     settings.reset();
+    lastOpened.set({});
     void signOutAction().then(() => {
       setInfo({ enabled: true, signedIn: false });
       router.replace("/");

@@ -1,5 +1,7 @@
 /** JSON shapes. They mirror web/src/lib/types.ts, so the web app needs no mapping. */
 
+import type { FilmAwards } from "./awards.ts";
+
 /** date is set on New / Coming soon rows, job on a person's filmography; both are left out otherwise. */
 export interface Film {
   id: string;
@@ -20,7 +22,20 @@ export interface Home {
   source: string;
   picks: Film[];
   trending: Film[];
+  top: Film[];
   moods: Record<string, Film[]>;
+  /** Left out when there are no awards on file for anything in the catalogue. */
+  awards?: AwardShelf;
+}
+
+export type AwardFilm = Film & { awards: FilmAwards };
+
+/** Award winners for Discover: the newest Oscar ceremony, the most Oscars ever, and Hindi films honoured in India. */
+export interface AwardShelf {
+  ceremony: number;
+  latest: AwardFilm[];
+  most: AwardFilm[];
+  hindi: AwardFilm[];
 }
 
 export interface Credit {
@@ -97,6 +112,7 @@ export interface FilmDetail {
   more: MoreRow[];
   availability: Record<string, Availability>;
   vibe: Vibe | null;
+  awards?: FilmAwards;
   /** YouTube key of the best trailer, when there is one. */
   trailer: string | null;
   /** Regions where the film is in cinemas now (released in the last 45 days, theatrically). */

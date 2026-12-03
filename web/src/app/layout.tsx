@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Outfit } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
@@ -20,6 +20,9 @@ export const metadata: Metadata = {
   openGraph: { siteName: "Rolling Now", type: "website" },
   twitter: { card: "summary_large_image" },
 };
+
+// "cover" is what makes env(safe-area-inset-*) report the home-indicator space on phones.
+export const viewport: Viewport = { viewportFit: "cover" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

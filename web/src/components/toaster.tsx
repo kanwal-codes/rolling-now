@@ -74,7 +74,7 @@ export function Toaster() {
   const list = useToasts();
   const reduce = useReducedMotion();
   return (
-    <ul aria-label="Notifications" className="pointer-events-none fixed inset-x-0 bottom-6 z-[90] flex flex-col items-center gap-2 px-4">
+    <ul aria-label="Notifications" className="pointer-events-none fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-[90] md:bottom-6 flex flex-col items-center gap-2 px-4">
       <AnimatePresence initial={false} mode="popLayout">
         {list.map((t) => (
           <Item key={t.id} t={t} reduce={reduce} />

@@ -5,6 +5,7 @@ import { Check, Plus } from "@phosphor-icons/react";
 import type { Film } from "@/lib/types";
 import { library, useLibrary, type Meta } from "@/lib/library";
 import { useCollections } from "@/lib/collections";
+import { gate } from "@/lib/gate";
 import { PopIcon } from "./pop-icon";
 import { ListPanel, above, below } from "./film-panels";
 
@@ -36,6 +37,8 @@ export function SaveMenu({ film, meta, variant = "icon", place = "above", size =
     };
   }, [open]);
 
+  // A signed-out visitor is asked to sign in straight away, rather than after choosing from a menu that cannot do anything for them.
+  const toggle = () => (open || gate.pass()) && setOpen((o) => !o);
   const label = saved ? "On your watchlist" : inList ? "In your lists" : "Add to watchlist";
   return (
     <div ref={box} className="relative">
@@ -45,7 +48,7 @@ export function SaveMenu({ film, meta, variant = "icon", place = "above", size =
           type="button"
           aria-haspopup="dialog"
           aria-expanded={open}
-          onClick={() => setOpen((o) => !o)}
+          onClick={toggle}
           className="flex h-12 items-center gap-2 whitespace-nowrap rounded-full bg-white px-7 text-[15px] font-medium text-black transition-transform active:scale-[0.98]"
         >
           <PopIcon on={kept}>{kept ? <Check size={18} weight="bold" /> : <Plus size={18} weight="bold" />}</PopIcon>
@@ -58,7 +61,7 @@ export function SaveMenu({ film, meta, variant = "icon", place = "above", size =
           aria-expanded={open}
           aria-label={`${label}: ${film.title}`}
           title={label}
-          onClick={() => setOpen((o) => !o)}
+          onClick={toggle}
           style={{ width: size, height: size }}
           className={`grid place-items-center rounded-full ring-1 ring-white/15 backdrop-blur-md transition-colors ${kept ? "bg-white text-black" : "bg-white/10 text-white hover:bg-white/20"}`}
         >

@@ -27,7 +27,7 @@ export function ProfileView() {
   const country = REGIONS.find((r) => r.code === region)?.name ?? region;
 
   return (
-    <main className="mx-auto min-h-[100dvh] max-w-[1280px] px-10 pb-32 pt-40 lg:px-16">
+    <main className="mx-auto min-h-[100dvh] max-w-[1280px] px-4 md:px-10 pb-32 pt-40 lg:px-16">
       <div className="flex flex-wrap items-center gap-8">
         <Avatar name={name} size={112} />
         <div>

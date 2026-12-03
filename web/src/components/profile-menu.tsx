@@ -73,7 +73,11 @@ export function ProfileMenu() {
             <Link href="/sign-in" className="rounded-full bg-black/40 px-5 py-3 text-[15px] text-white ring-1 ring-white/10 backdrop-blur-xl transition-colors hover:bg-black/60">
               Sign in
             </Link>
-            <Link href="/sign-up" className="rounded-full bg-white px-5 py-3 text-[15px] font-medium text-black transition-transform active:scale-[0.98]">
+            <Link
+              href="/sign-up"
+              // Outlined at the top of a page, where the page has its own main action; filled once the person has scrolled past it, and outlined again beside the join band.
+              className="rounded-full bg-black/40 px-5 py-3 text-[15px] text-white ring-1 ring-white/10 backdrop-blur-xl group-data-[scrolled=true]/head:bg-white group-data-[scrolled=true]/head:font-medium group-data-[scrolled=true]/head:text-black in-data-[join-in-view=true]:!bg-black/40 in-data-[join-in-view=true]:!text-white"
+            >
               Sign up
             </Link>
           </>

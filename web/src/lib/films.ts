@@ -1,6 +1,7 @@
 import { cacheLife } from "next/cache";
 import { api } from "./api";
 import { sampleHome } from "./sample";
+import type { Feed, FeedSection } from "./sync-types";
 
 export { MOODS } from "./types";
 export type { Film, Home, MoodKey } from "./types";
@@ -13,6 +14,7 @@ type TM = {
   overview: string;
   poster_path: string | null;
   backdrop_path: string | null;
+  vote_count?: number;
 };
 
 const BASE = "https://api.themoviedb.org/3";
@@ -63,6 +65,16 @@ async function pick(m: TM): Promise<Film | null> {
   });
 }
 
+/** The editorial rows (popular in Hindi, top rated and so on). Empty without the api: the sections built from them are then left out. */
+export async function getEditorial(): Promise<FeedSection[]> {
+  "use cache";
+  cacheLife("hours");
+  const feed = await api<Feed>("/api/feed");
+  if (feed?.sections.length) return feed.sections;
+  cacheLife("minutes");
+  return [];
+}
+
 export async function getHome(): Promise<Home> {
   "use cache";
   cacheLife("hours");
@@ -90,7 +102,9 @@ export async function getHome(): Promise<Home> {
         return [mood.key, r.results.filter((m) => m.poster_path).map((m) => toFilm(m))] as const;
       }),
     );
-    return { source: "tmdb", picks, trending, moods: Object.fromEntries(entries) as Home["moods"] };
+    const now = new Date().toISOString().slice(0, 10);
+    const top = week.results.filter((m) => m.poster_path && m.release_date && m.release_date <= now && (m.vote_count ?? 0) >= 100).slice(0, 10).map((m) => toFilm(m));
+    return { source: "tmdb", picks, trending, top, moods: Object.fromEntries(entries) as Home["moods"] };
   } catch {
     return sampleHome;
   }

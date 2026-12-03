@@ -82,7 +82,7 @@ export function SettingsView() {
   };
 
   return (
-    <main className="mx-auto min-h-[100dvh] max-w-[860px] px-10 pb-32 pt-40">
+    <main className="mx-auto min-h-[100dvh] max-w-[860px] px-4 md:px-10 pb-32 pt-40">
       <h1 className="text-6xl font-extralight tracking-tight">Settings</h1>
 
       <div className="mt-14">

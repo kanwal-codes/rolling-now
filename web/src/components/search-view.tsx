@@ -48,7 +48,7 @@ export function SearchView({ params, films, people }: { params: SearchParams; fi
   const active = !!(params.q || params.mood || params.runtime || params.decade || params.providers);
 
   return (
-    <main className="mx-auto min-h-[100dvh] max-w-[1600px] px-10 pb-32 pt-40 lg:px-16">
+    <main className="mx-auto min-h-[100dvh] max-w-[1600px] px-4 md:px-10 pb-32 pt-40 lg:px-16">
       <h1 className="text-6xl font-extralight tracking-tight">Search</h1>
 
       <form

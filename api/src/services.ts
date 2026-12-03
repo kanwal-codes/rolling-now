@@ -1,3 +1,4 @@
+import type { Awards } from "./catalog/awards.ts";
 import { Catalog } from "./catalog/catalog.ts";
 import { ChatAgent } from "./chat/agent.ts";
 import { Explainer } from "./chat/explainer.ts";
@@ -20,9 +21,9 @@ import { TasteService, TasteStore } from "./personalize/store.ts";
 import { UserService } from "./user/service.ts";
 
 /** Every part of the api, wired together once. The routes and the command-line jobs both start from here. */
-export function buildServices(cfg: Config, sql: Sql, overrides: { intent?: IntentParser; embeddings?: EmbeddingClient; llm?: LlmJson } = {}) {
+export function buildServices(cfg: Config, sql: Sql, overrides: { intent?: IntentParser; embeddings?: EmbeddingClient; llm?: LlmJson; awards?: Awards } = {}) {
   const tmdb = new TmdbClient(cfg.tmdb);
-  const catalog = new Catalog(sql, tmdb);
+  const catalog = new Catalog(sql, tmdb, overrides.awards);
   const embeddings = overrides.embeddings ?? new EmbeddingClient(cfg.openai);
   const llm = overrides.llm ?? new LlmJson(cfg.anthropic, cfg.cerebras);
   const retrieval = new Retrieval(sql);

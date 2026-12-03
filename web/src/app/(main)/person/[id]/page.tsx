@@ -15,7 +15,7 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
   const bio = p.bio.length <= 900 ? p.bio : stop > 300 ? p.bio.slice(0, stop + 1) : `${p.bio.slice(0, p.bio.lastIndexOf(" ", 900))}…`;
 
   return (
-    <main className="mx-auto min-h-[100dvh] max-w-[1280px] px-10 pb-32 pt-32 lg:px-16">
+    <main className="mx-auto min-h-[100dvh] max-w-[1280px] px-4 md:px-10 pb-32 pt-32 lg:px-16">
       <div className="grid gap-14 md:grid-cols-[240px_minmax(0,1fr)] md:gap-20">
         <div className="relative aspect-[3/4] w-[240px] overflow-hidden rounded-[18px] bg-surface ring-1 ring-white/10">
           {p.photo ? (

@@ -52,8 +52,8 @@ export async function loadProviders(region: string) {
 
 import { getNew } from "@/lib/upcoming";
 
-export async function loadNew(region: string, providers: number[]) {
-  return getNew(region, providers);
+export async function loadNew(region: string, providers: number[], popular?: boolean) {
+  return getNew(region, providers, popular === true);
 }
 
 import { api } from "@/lib/api";

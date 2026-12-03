@@ -1,12 +1,14 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowUp, ArrowsClockwise, Clock, Sparkle, X } from "@phosphor-icons/react";
 import { askCriteria, askMessage } from "@/app/actions";
 import { emptyCriteria, uiMoods, type AskError, type AskResponse, type AskResult, type Criteria } from "@/lib/ask-types";
 import { askPerson, streamAsk, type AgentCard } from "@/lib/ask-stream";
+import { useAccount } from "@/lib/account";
 import { library, useLibrary } from "@/lib/library";
 import { settings as settingsStore, useSettings } from "@/lib/settings";
 import { toast } from "@/lib/toast";
@@ -90,7 +92,25 @@ function Row({ r, onHide, index }: { r: AskResult; onHide: () => void; index: nu
   );
 }
 
+/** A question typed on Discover arrives as /ask?q=. It is taken off the address first, so a reload or Back does not ask it again. */
+function FromHome({ send }: { send: (q: string) => void }) {
+  const q = useSearchParams().get("q");
+  const ask = useEffectEvent(send);
+  useEffect(() => {
+    if (!q) return;
+    // a tick later, so the practice unmount in development cannot send it twice
+    const t = setTimeout(() => {
+      window.history.replaceState(null, "", "/ask");
+      ask(q);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [q]);
+  return null;
+}
+
 export function AskView() {
+  const account = useAccount();
+  const guest = account.enabled && account.loaded && !account.signedIn;
   const [turns, setTurns] = useState<Turn[]>([]);
   const [criteria, setCriteria] = useState<Criteria>(emptyCriteria);
   const [results, setResults] = useState<AskResult[]>([]);
@@ -211,7 +231,10 @@ export function AskView() {
   const thinking = busy && !!last && last.from === "app" && last.text === "";
 
   return (
-    <main className="mx-auto flex min-h-[100dvh] max-w-[1600px] flex-col gap-10 px-6 pb-10 pt-28 lg:grid lg:h-[100dvh] lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)] lg:gap-0 lg:px-16 lg:pb-0 lg:pt-32">
+    <main className="mx-auto flex min-h-[100dvh] max-w-[1600px] flex-col gap-10 px-4 pb-24 pt-24 md:px-6 md:pb-10 md:pt-28 lg:grid lg:h-[100dvh] lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)] lg:gap-0 lg:px-16 lg:pb-0 lg:pt-32">
+      <Suspense fallback={null}>
+        <FromHome send={(q) => void send(q)} />
+      </Suspense>
       <section className="flex min-h-0 flex-col lg:pb-8 lg:pr-12">
         <div ref={scroller} className="no-scrollbar min-h-0 flex-1 pb-6 lg:-mx-1 lg:-mt-1 lg:overflow-y-auto lg:px-1 lg:pt-1">
           {!started ? (
@@ -223,7 +246,7 @@ export function AskView() {
                   <Sparkle size={16} /> Picks are tuned to the films you have loved and saved.
                 </p>
               ) : (
-                <p className="mt-4 max-w-[40ch] text-sm font-light text-white/45">Love or save a couple of films and I will start picking for you.</p>
+                <p className="mt-4 max-w-[40ch] text-sm font-light text-white/45">{guest ? "With an account, the picks also learn from the films you love and save." : "Love or save a couple of films and I will start picking for you."}</p>
               )}
               <ul className="mt-8 flex flex-col gap-2">
                 {[personal ? "Pick something for me tonight" : starters[0], ...starters.slice(1)].map((s) => (
@@ -288,7 +311,7 @@ export function AskView() {
             e.preventDefault();
             void send(text);
           }}
-          className="sticky bottom-4 z-10 flex items-center gap-2 rounded-full bg-[#1b1b21] p-2 pl-6 ring-1 ring-white/15 transition-shadow focus-within:ring-2 focus-within:ring-white/70 lg:static lg:bg-white/[0.08]"
+          className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] md:bottom-4 z-10 flex items-center gap-2 rounded-full bg-[#1b1b21] p-2 pl-6 ring-1 ring-white/15 transition-shadow focus-within:ring-2 focus-within:ring-white/70 lg:static lg:bg-white/[0.08]"
         >
           <label htmlFor="ask-input" className="sr-only">
             Describe what you want to watch

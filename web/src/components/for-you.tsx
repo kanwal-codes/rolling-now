@@ -42,7 +42,7 @@ export function ForYou() {
 
   if (!feed?.personalised) {
     return (
-      <section className="mx-auto max-w-[1600px] px-10 pt-16 lg:px-16">
+      <section className="mx-auto max-w-[1600px] px-4 md:px-10 pt-16 lg:px-16">
         <p className="max-w-[56ch] text-xl font-light leading-relaxed text-white/70">
           {member && positive < 5 ? `Love or save ${5 - positive} more ${5 - positive === 1 ? "film" : "films"} and this page starts to fit you. ` : "Getting your picks ready. "}
           <Link href="/preferences" className={tune}>
@@ -54,7 +54,7 @@ export function ForYou() {
   }
 
   return (
-    <div className="mx-auto max-w-[1600px] px-10 pt-16 lg:px-16">
+    <div className="mx-auto max-w-[1600px] px-4 md:px-10 pt-16 lg:px-16">
       <div className="mb-10 flex items-baseline justify-between gap-6">
         <h2 className="text-4xl font-extralight tracking-tight">Made for you</h2>
         <div className="flex items-baseline gap-8">
@@ -79,7 +79,7 @@ export function Explore() {
   const rows = exploreRows(feed);
   if (!member || !rows.length) return null;
   return (
-    <div className="mx-auto max-w-[1600px] px-10 pb-24 pt-8 lg:px-16">
+    <div className="mx-auto max-w-[1600px] px-4 md:px-10 pb-24 pt-8 lg:px-16">
       <div className="mb-10">
         <h2 className="text-4xl font-extralight tracking-tight">Keep exploring</h2>
         <p className="mt-2 text-base font-light text-white/50">Follows what you liked last, and changes every time you come back.</p>
@@ -96,7 +96,7 @@ export function ForYouPage() {
   const { feed, active, member, positive } = useFeed();
   const rows = coreRows(feed);
   return (
-    <main className="mx-auto min-h-[100dvh] max-w-[1600px] px-10 pb-32 pt-40 lg:px-16">
+    <main className="mx-auto min-h-[100dvh] max-w-[1600px] px-4 md:px-10 pb-32 pt-40 lg:px-16">
       <div className="mb-14 flex items-baseline justify-between gap-6">
         <div>
           <h1 className="text-6xl font-extralight tracking-tight">Made for you</h1>
