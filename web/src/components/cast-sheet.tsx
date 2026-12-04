@@ -40,7 +40,7 @@ export function FullCastButton({ detail, onOpen }: { detail: FilmDetail; onOpen:
 }
 
 /** A glass sheet over the film page, with the film's name and a heading. Escape, the cross or a tap outside closes it. */
-export function Sheet({ open, kicker, title, label, onClose, children }: { open: boolean; kicker: string; title: ReactNode; label: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ open, kicker, title, label, narrow, onClose, children }: { open: boolean; kicker?: string; title: ReactNode; label: string; narrow?: boolean; onClose: () => void; children: ReactNode }) {
   const reduce = useReducedMotion();
   const client = useSyncExternalStore(() => () => {}, () => true, () => false); // portals need document, which the server does not have
   useEffect(() => {
@@ -71,12 +71,12 @@ export function Sheet({ open, kicker, title, label, onClose, children }: { open:
             exit={reduce ? { opacity: 0 } : { opacity: 0, y: 24 }}
             transition={{ duration: 0.45, ease: EASE }}
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[88dvh] w-full max-w-[980px] flex-col overflow-hidden rounded-t-[28px] bg-surface/90 text-white shadow-[0_40px_120px_rgba(0,0,0,0.6)] ring-1 ring-white/15 backdrop-blur-2xl sm:rounded-[28px]"
+            className={`flex max-h-[88dvh] w-full ${narrow ? "max-w-[480px]" : "max-w-[980px]"} flex-col overflow-hidden rounded-t-[28px] bg-surface/90 text-white shadow-[0_40px_120px_rgba(0,0,0,0.6)] ring-1 ring-white/15 backdrop-blur-2xl sm:rounded-[28px]`}
           >
             <header className="flex items-start justify-between gap-6 px-8 pb-5 pt-7">
               <div className="min-w-0">
-                <p className="text-sm font-normal text-white/55">{kicker}</p>
-                <h2 className="mt-1 text-4xl font-extralight tracking-tight">{title}</h2>
+                {kicker && <p className="text-sm font-normal text-white/55">{kicker}</p>}
+                <h2 className={`mt-1 ${narrow ? "text-xl leading-7" : "text-4xl font-extralight tracking-tight"}`}>{title}</h2>
               </div>
               <button type="button" autoFocus aria-label="Close" onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 ring-1 ring-white/15 hover:bg-white/20">
                 <X size={18} weight="bold" />

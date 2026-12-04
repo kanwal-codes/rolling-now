@@ -4,14 +4,20 @@ import { moodsFromGenres, moodsFromTags } from "../catalog/moods.ts";
 import type { Film } from "../catalog/views.ts";
 import type { Sql } from "../db.ts";
 import { badRequest, HttpError, notFound } from "../http.ts";
+import type { RemoveLogin } from "../auth.ts";
 import { preferencesOf, type Preferences } from "../personalize/preferences.ts";
 import type { TasteService } from "../personalize/store.ts";
-import { apply, isEmpty, none, type State } from "./title-rules.ts";
+import { handleProblem } from "../social/service.ts";
+import { apply, FIELDS, isEmpty, none, type State } from "./title-rules.ts";
 
 export const REGIONS = ["CA", "IN", "US", "GB"];
 export const LANGUAGES = ["hi", "en"];
+export const VISIBILITY = ["private", "followers", "public"];
 const MAX_IMPORT_TITLES = 5000;
 const MAX_LISTS = 200;
+// "Watching now" lasts the film's length and three hours more. The browser works out the same moment (watchingUntil in web/src/lib/library.ts).
+const UNKNOWN_RUNTIME = 150;
+const GRACE_MINUTES = 180;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DIGITS = /^\d{1,9}$/;
 
@@ -23,6 +29,12 @@ export interface Profile {
   settings: Record<string, unknown>;
   services: number[];
   preferences: Preferences;
+  /** What others find this person by; null until they pick one. */
+  handle: string | null;
+  bio: string | null;
+  requiresApproval: boolean;
+  shareActivity: boolean;
+  showWatchingNow: boolean;
 }
 
 /** One saved, watched, rated or reminded film. verdict is 0 to 3; rating is "love" or "pass". moods are the six UI moods, directors are names (for the taste summary). */
@@ -33,6 +45,10 @@ export interface LibraryItem extends State {
   at: number;
   /** When it was marked watched (ms), null if it is not. */
   watchedAt: number | null;
+  /** When the status began (ms), null without one. */
+  statusAt: number | null;
+  /** How many viewings the diary holds. */
+  viewings: number;
 }
 
 export interface LibraryList {
@@ -40,8 +56,10 @@ export interface LibraryList {
   name: string;
   films: Film[];
   at: number;
-  /** The token in the list's public link, or null while it is private. */
+  /** The token in the list's public link, or null while there is none. */
   shareToken: string | null;
+  /** Who finds it on the owner's profile: "private", "followers" or "public" (anyone signed in). A share link works either way. */
+  visibility: string;
 }
 
 export interface SharedList {
@@ -69,11 +87,13 @@ export class UserService {
   private readonly sql: Sql;
   private readonly catalog: Catalog;
   private readonly taste: TasteService;
+  private readonly removeLogin: RemoveLogin;
 
-  constructor(sql: Sql, catalog: Catalog, taste: TasteService) {
+  constructor(sql: Sql, catalog: Catalog, taste: TasteService, removeLogin: RemoveLogin) {
     this.sql = sql;
     this.catalog = catalog;
     this.taste = taste;
+    this.removeLogin = removeLogin;
   }
 
   /**
@@ -83,7 +103,11 @@ export class UserService {
   async ensureUser(claims: Claims): Promise<string> {
     if (!UUID.test(claims.sub)) throw new HttpError(401, "Sign in again.");
     const name = claims.name?.trim() ? claims.name.trim().slice(0, 30) : null;
-    await this.sql`insert into app_user (id, email, display_name) values (${claims.sub}, ${claims.email ?? null}, ${name}) on conflict (id) do update set email = excluded.email`;
+    const [row] = await this.sql`insert into app_user (id, email, display_name)
+      select ${claims.sub}::uuid, ${claims.email ?? null}::text, ${name}::text where not exists (select 1 from deleted_account where id = ${claims.sub}::uuid)
+      on conflict (id) do update set email = excluded.email returning id`;
+    // a token issued before the account was deleted stays valid for up to an hour; it must not bring the account back
+    if (!row) throw new HttpError(401, "This account was deleted.");
     return claims.sub;
   }
 
@@ -97,7 +121,7 @@ export class UserService {
 
   async profile(user: string): Promise<Profile> {
     const services = (await this.sql`select provider_id from user_service where user_id = ${user} order by provider_id`).map((r) => r.provider_id as number);
-    const [r] = await this.sql`select display_name, region, languages, onboarded, settings, preferences from app_user where id = ${user}`;
+    const [r] = await this.sql`select display_name, region, languages, onboarded, settings, preferences, handle, bio, requires_approval, share_activity, show_watching_now from app_user where id = ${user}`;
     return {
       displayName: r.display_name,
       region: r.region,
@@ -106,14 +130,46 @@ export class UserService {
       settings: isObject(r.settings) ? r.settings : {},
       services,
       preferences: preferencesOf(r.preferences),
+      handle: r.handle,
+      bio: r.bio,
+      requiresApproval: r.requires_approval,
+      shareActivity: r.share_activity,
+      showWatchingNow: r.show_watching_now,
     };
   }
 
   async updateProfile(user: string, patch: Patch): Promise<Profile> {
-    const allowed = ["displayName", "region", "languages", "onboarded", "settings", "services", "preferences"];
+    const allowed = ["displayName", "region", "languages", "onboarded", "settings", "services", "preferences", "handle", "bio", "requiresApproval", "shareActivity", "showWatchingNow"];
     for (const key of Object.keys(patch)) if (!allowed.includes(key)) throw badRequest(`Unknown field: ${key}`);
     const has = (k: string) => Object.hasOwn(patch, k);
+    const flag = (k: string) => {
+      if (typeof patch[k] !== "boolean") throw badRequest(`${k} must be true or false`);
+      return patch[k] as boolean;
+    };
     await this.sql.begin(async (tx) => {
+      if (has("handle")) {
+        const handle = typeof patch.handle === "string" ? patch.handle.trim().replace(/^@/, "") : "";
+        const problem = handleProblem(handle);
+        if (problem) throw badRequest(problem);
+        try {
+          await tx`update app_user set handle = ${handle}, updated_at = now() where id = ${user}`;
+        } catch (e) {
+          if ((e as { code?: string }).code === "23505") throw new HttpError(409, "That handle is taken");
+          throw e;
+        }
+      }
+      if (has("bio")) {
+        const bio = patch.bio == null ? "" : String(patch.bio).trim();
+        if (bio.length > 160) throw badRequest("A bio is at most 160 characters");
+        await tx`update app_user set bio = ${bio || null}, updated_at = now() where id = ${user}`;
+      }
+      if (has("requiresApproval")) {
+        const on = flag("requiresApproval");
+        await tx`update app_user set requires_approval = ${on}, updated_at = now() where id = ${user}`;
+        if (!on) await tx`update user_follow set status = 'accepted', decided_at = now() where followee_id = ${user} and status = 'pending'`; // nobody is left waiting
+      }
+      if (has("shareActivity")) await tx`update app_user set share_activity = ${flag("shareActivity")}, updated_at = now() where id = ${user}`;
+      if (has("showWatchingNow")) await tx`update app_user set show_watching_now = ${flag("showWatchingNow")}, updated_at = now() where id = ${user}`;
       if (has("displayName")) {
         const v = patch.displayName;
         const name = v == null ? null : String(v).trim();
@@ -161,21 +217,43 @@ export class UserService {
 
   // ---- titles
 
-  /** Sets what the person has done with one film. Returns the new state; a state with nothing set is removed. Records an event for each change. */
+  /**
+   * Sets what the person has done with one film. Returns the new state; a state with nothing set is removed. Records an event for each change.
+   * Marking it watched writes a diary entry; unmarking it takes its entries away. "watchedAt" (ms, or null for an unknown date) says when that viewing was,
+   * so an undo can put the old date back; left out, it was just now. Imports never claim a date.
+   * "statusAt" (ms) says when the status began; a later one starts "watching now" again. Sending the same state over again extends nothing.
+   * Ending a "watching" with a newer viewing date on a film already seen adds another diary entry: a rewatch.
+   */
   async setTitle(user: string, mediaType: string, tmdbId: number, patch: Patch, source: string, recompute = true): Promise<State> {
-    await this.requireMovie(mediaType, tmdbId);
-    const before = (await this.state(user, mediaType, tmdbId)) ?? none();
-    const after = apply(before, patch);
+    const runtime = await this.requireMovie(mediaType, tmdbId);
+    const found = await this.stored(user, mediaType, tmdbId);
+    const before = found?.state ?? none();
+    const { watchedAt, statusAt, ...changes } = patch;
+    const after = apply(before, changes);
+    const at = viewedAt(watchedAt, source);
+    const since = after.status == null ? null : statusSince(before.status === after.status ? (found?.statusAt ?? null) : null, statusAt);
+    const minutes = (runtime || UNKNOWN_RUNTIME) + GRACE_MINUTES;
+    const rewatched = before.status === "watching" && after.status == null && before.watched && after.watched && at != null && at > (found?.watchedAt ?? 0);
     await this.sql.begin(async (tx) => {
       if (isEmpty(after)) {
         await tx`delete from user_title where user_id = ${user} and media_type = ${mediaType} and tmdb_id = ${tmdbId}`;
       } else {
         await tx`
-          insert into user_title (user_id, media_type, tmdb_id, saved, watched, verdict, rating, remind, watched_at)
-          values (${user}, ${mediaType}, ${tmdbId}, ${after.saved}, ${after.watched}, ${after.verdict}, ${after.rating}, ${after.remind}, case when ${after.watched} then now() end)
+          insert into user_title (user_id, media_type, tmdb_id, saved, watched, verdict, rating, remind, private, watched_at, status, status_at, status_expires_at)
+          values (${user}, ${mediaType}, ${tmdbId}, ${after.saved}, ${after.watched}, ${after.verdict}, ${after.rating}, ${after.remind}, ${after.private},
+            case when ${after.watched} then coalesce(to_timestamp(${at}::float8 / 1000), now()) end,
+            ${after.status}, to_timestamp(${since}::float8 / 1000),
+            case when ${after.status === "watching"} then least(to_timestamp(${since}::float8 / 1000), now()) + make_interval(mins => ${minutes}::int) end)
           on conflict (user_id, media_type, tmdb_id) do update set saved = excluded.saved, watched = excluded.watched, verdict = excluded.verdict,
-            rating = excluded.rating, remind = excluded.remind, updated_at = now(),
-            watched_at = case when not excluded.watched then null when user_title.watched then user_title.watched_at else now() end`;
+            rating = excluded.rating, remind = excluded.remind, private = excluded.private, updated_at = now(),
+            watched_at = case when not excluded.watched then null when user_title.watched and not ${rewatched} then user_title.watched_at else excluded.watched_at end,
+            status = excluded.status, status_at = excluded.status_at,
+            status_expires_at = case when user_title.status = excluded.status and user_title.status_at = excluded.status_at then user_title.status_expires_at else excluded.status_expires_at end`;
+      }
+      if ((!before.watched && after.watched) || rewatched) {
+        await tx`insert into watch_entry (user_id, media_type, tmdb_id, finished_at) values (${user}, ${mediaType}, ${tmdbId}, to_timestamp(${at}::float8 / 1000))`;
+      } else if (before.watched && !after.watched) {
+        await tx`delete from watch_entry where user_id = ${user} and media_type = ${mediaType} and tmdb_id = ${tmdbId}`;
       }
       for (const [type, value] of events(before, after)) {
         await tx`insert into interaction (user_id, movie_id, type, value, source) values (${user}, ${tmdbId}, ${type}, ${value}, ${source})`;
@@ -185,22 +263,31 @@ export class UserService {
     return after;
   }
 
-  private async state(user: string, mediaType: string, tmdbId: number): Promise<State | null> {
-    const [r] = await this.sql`select saved, watched, verdict, rating, remind from user_title where user_id = ${user} and media_type = ${mediaType} and tmdb_id = ${tmdbId}`;
-    return r ? { saved: r.saved, watched: r.watched, verdict: r.verdict, rating: r.rating, remind: r.remind } : null;
+  private async stored(user: string, mediaType: string, tmdbId: number): Promise<{ state: State; watchedAt: number | null; statusAt: number | null } | null> {
+    const [r] = await this.sql`
+      select saved, watched, verdict, rating, remind, private, status,
+        (extract(epoch from watched_at) * 1000)::bigint as watched_at, (extract(epoch from status_at) * 1000)::bigint as status_at
+      from user_title where user_id = ${user} and media_type = ${mediaType} and tmdb_id = ${tmdbId}`;
+    if (!r) return null;
+    const state = { saved: r.saved, watched: r.watched, verdict: r.verdict, rating: r.rating, remind: r.remind, private: r.private, status: r.status };
+    return { state, watchedAt: r.watched_at, statusAt: r.status_at };
   }
 
-  private async requireMovie(mediaType: string, tmdbId: number) {
+  /** Checks the film exists and returns its runtime in minutes, if we know it. */
+  private async requireMovie(mediaType: string, tmdbId: number): Promise<number | null> {
     if (mediaType !== "movie") throw badRequest("Only movies are supported for now");
-    const [r] = await this.sql`select count(*)::int as n from movie where id = ${tmdbId}`;
-    if (r.n === 0) throw notFound("No such film");
+    const [r] = await this.sql`select runtime from movie where id = ${tmdbId}`;
+    if (!r) throw notFound("No such film");
+    return r.runtime;
   }
 
   // ---- library
 
   async library(user: string): Promise<Library> {
     const rows = await this.sql`
-      select tmdb_id, saved, watched, verdict, rating, remind, (extract(epoch from updated_at) * 1000)::bigint as at, (extract(epoch from watched_at) * 1000)::bigint as watched_at
+      select tmdb_id, saved, watched, verdict, rating, remind, private, status, (extract(epoch from updated_at) * 1000)::bigint as at, (extract(epoch from watched_at) * 1000)::bigint as watched_at,
+        (extract(epoch from status_at) * 1000)::bigint as status_at,
+        (select count(*)::int from watch_entry w where w.user_id = user_title.user_id and w.media_type = user_title.media_type and w.tmdb_id = user_title.tmdb_id) as viewings
       from user_title where user_id = ${user} and media_type = 'movie' order by updated_at desc`;
     const ids = rows.map((r) => r.tmdb_id as number);
     const films = new Map((await this.catalog.films(ids)).map((f) => [f.id, f]));
@@ -210,7 +297,7 @@ export class UserService {
       const film = films.get(String(r.tmdb_id));
       if (!film) continue;
       const f = facts.get(r.tmdb_id) ?? { moods: [], directors: [] };
-      items.push({ film, saved: r.saved, watched: r.watched, verdict: r.verdict, rating: r.rating, remind: r.remind, moods: f.moods, directors: f.directors, at: r.at, watchedAt: r.watched_at ?? null });
+      items.push({ film, saved: r.saved, watched: r.watched, verdict: r.verdict, rating: r.rating, remind: r.remind, private: r.private, status: r.status, statusAt: r.status_at ?? null, viewings: r.viewings, moods: f.moods, directors: f.directors, at: r.at, watchedAt: r.watched_at ?? null });
     }
     return { items, lists: await this.lists(user) };
   }
@@ -234,26 +321,32 @@ export class UserService {
   // ---- lists
 
   async lists(user: string): Promise<LibraryList[]> {
-    const heads = await this.sql`select id, name, share_token, (extract(epoch from created_at) * 1000)::bigint as at from user_list where user_id = ${user} order by created_at desc`;
+    const heads = await this.sql`select id, name, share_token, visibility, (extract(epoch from created_at) * 1000)::bigint as at from user_list where user_id = ${user} order by created_at desc`;
     const out: LibraryList[] = [];
     for (const h of heads) {
       const ids = (await this.sql`select tmdb_id from user_list_item where list_id = ${h.id} and media_type = 'movie' order by added_at desc`).map((r) => r.tmdb_id as number);
-      out.push({ id: h.id, name: h.name, films: await this.catalog.films(ids), at: h.at, shareToken: h.share_token });
+      out.push({ id: h.id, name: h.name, films: await this.catalog.films(ids), at: h.at, shareToken: h.share_token, visibility: h.visibility });
     }
     return out;
   }
 
-  async createList(user: string, name: unknown, firstFilm: number | null): Promise<LibraryList> {
+  async createList(user: string, name: unknown, firstFilm: number | null, visibility: unknown = "private"): Promise<LibraryList> {
     const clean = cleanName(name);
+    const seenBy = cleanVisibility(visibility);
     const [count] = await this.sql`select count(*)::int as n from user_list where user_id = ${user}`;
     if (count.n >= MAX_LISTS) throw badRequest("Too many lists");
-    const [row] = await this.sql`insert into user_list (user_id, name) values (${user}, ${clean}) returning id`;
+    const [row] = await this.sql`insert into user_list (user_id, name, visibility) values (${user}, ${clean}, ${seenBy}) returning id`;
     if (firstFilm != null) await this.addToList(user, row.id, firstFilm);
     return (await this.lists(user)).find((l) => l.id === row.id)!;
   }
 
-  async renameList(user: string, list: string, name: unknown) {
-    const r = await this.sql`update user_list set name = ${cleanName(name)} where id = ${list} and user_id = ${user}`;
+  /** Renames a list, or changes who can see it. */
+  async updateList(user: string, list: string, patch: Patch) {
+    for (const key of Object.keys(patch)) if (key !== "name" && key !== "visibility") throw badRequest(`Unknown field: ${key}`);
+    const name = Object.hasOwn(patch, "name") ? cleanName(patch.name) : null;
+    const seenBy = Object.hasOwn(patch, "visibility") ? cleanVisibility(patch.visibility) : null;
+    if (name == null && seenBy == null) throw badRequest("name or visibility is required");
+    const r = await this.sql`update user_list set name = coalesce(${name}, name), visibility = coalesce(${seenBy}, visibility) where id = ${list} and user_id = ${user}`;
     if (r.count === 0) throw notFound("No such list");
   }
 
@@ -271,7 +364,12 @@ export class UserService {
   async sharedList(token: string): Promise<SharedList | null> {
     const [l] = await this.sql`select l.id, l.name, u.display_name from user_list l join app_user u on u.id = l.user_id where l.share_token = ${token}`;
     if (!l) return null;
-    const ids = (await this.sql`select tmdb_id from user_list_item where list_id = ${l.id} and media_type = 'movie' order by added_at desc`).map((r) => r.tmdb_id as number);
+    // Making the link was a deliberate act, so it opens whatever the list's visibility; a title its owner keeps private still stays out.
+    const ids = (await this.sql`
+      select i.tmdb_id from user_list_item i join user_list l on l.id = i.list_id
+      where i.list_id = ${l.id} and i.media_type = 'movie'
+        and not exists (select 1 from user_title t where t.user_id = l.user_id and t.media_type = i.media_type and t.tmdb_id = i.tmdb_id and t.private)
+      order by i.added_at desc`).map((r) => r.tmdb_id as number);
     const first = typeof l.display_name === "string" ? l.display_name.trim().split(/\s+/)[0] : "";
     return { name: l.name, by: first || null, films: await this.catalog.films(ids) };
   }
@@ -312,9 +410,9 @@ export class UserService {
       if (!isObject(raw) || !DIGITS.test(key)) continue; // sample-data ids and anything unrecognised are skipped
       const id = Number(key);
       const [exists] = await this.sql`select count(*)::int as n from movie where id = ${id}`;
-      if ((await this.state(user, "movie", id)) || exists.n === 0) continue;
+      if ((await this.stored(user, "movie", id)) || exists.n === 0) continue;
       const patch: Patch = {};
-      for (const k of ["saved", "watched", "verdict", "rating", "remind"]) if (Object.hasOwn(raw, k)) patch[k] = raw[k];
+      for (const k of FIELDS) if (k !== "status" && Object.hasOwn(raw, k)) patch[k] = raw[k]; // an old "watching" must not turn up as happening now
       try {
         if (!isEmpty(apply(none(), patch))) {
           await this.setTitle(user, "movie", id, patch, "import", false);
@@ -384,7 +482,9 @@ export class UserService {
       source: r.source,
       at: r.at,
     }));
-    return { profile: await this.profile(user), library: await this.library(user), events };
+    const viewings = await this.sql`select media_type as "mediaType", tmdb_id as "tmdbId", finished_at::text as "finishedAt", private from watch_entry where user_id = ${user} order by finished_at nulls first, created_at`;
+    const chats = await this.sql`select message, created_at::text as at from chat_log where user_id = ${user} order by created_at`;
+    return { profile: await this.profile(user), library: await this.library(user), viewings, events, chats };
   }
 
   /** Clears what we learned from this person's activity but keeps their library. */
@@ -397,7 +497,12 @@ export class UserService {
 
   /** Deletes the account and everything that hangs off it (foreign keys cascade). */
   async deleteAccount(user: string) {
-    await this.sql`delete from app_user where id = ${user}`;
+    await this.removeLogin(user); // first, so that if the sign-in cannot be removed nothing is lost and it can be tried again
+    await this.sql.begin(async (tx) => {
+      await tx`insert into deleted_account (id) values (${user}) on conflict do nothing`;
+      await tx`delete from chat_log where user_id = ${user}`; // the database would only unlink these, and they hold what the person typed
+      await tx`delete from app_user where id = ${user}`;
+    });
   }
 }
 
@@ -412,6 +517,30 @@ function events(a: State, b: State): [string, number | null][] {
   if (a.verdict !== b.verdict && b.verdict != null) out.push(["verdict", b.verdict]);
   if (!a.remind && b.remind) out.push(["remind", null]);
   return out;
+}
+
+/** When a viewing was, in ms, or null when nobody knows. A browser clock that runs fast must not date a viewing in the future. */
+function viewedAt(value: unknown, source: string): number | null {
+  if (source === "import" || value === null) return null;
+  if (value === undefined) return Date.now();
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) throw badRequest("watchedAt must be a time in milliseconds, or null");
+  return Math.min(Math.round(value), Date.now());
+}
+
+/**
+ * When a status began, in ms. "kept" is what is stored for the same status; only a later time moves it. A browser clock a little ahead is taken
+ * at its word (the expiry is capped in the database), so that sending the same state again never looks like starting over.
+ */
+function statusSince(kept: number | null, sent: unknown): number {
+  if (sent != null && (typeof sent !== "number" || !Number.isFinite(sent) || sent <= 0)) throw badRequest("statusAt must be a time in milliseconds");
+  const said = sent == null ? null : Math.min(Math.round(sent as number), Date.now() + 3_600_000);
+  if (kept == null) return said ?? Date.now();
+  return said != null && said > kept ? said : kept;
+}
+
+function cleanVisibility(value: unknown): string {
+  if (typeof value === "string" && VISIBILITY.includes(value)) return value;
+  throw badRequest(`visibility must be one of [${VISIBILITY.join(", ")}]`);
 }
 
 function cleanName(name: unknown): string {

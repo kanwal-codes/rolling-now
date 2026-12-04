@@ -190,7 +190,7 @@ export function AskView() {
           // already saved in the account by the guide; this brings the screen up to date, and the library's own sync sends the same state again harmlessly
           f.liked.forEach((film) => library.apply(film, { rating: "love" }));
           f.disliked.forEach((film) => library.apply(film, { rating: "pass" }));
-          f.seen.forEach((film) => library.apply(film, { watched: true }));
+          f.seen.forEach((film) => library.apply(film, { watched: true }, { undated: true }));
           if (f.prefs) settingsStore.setPrefs(f.prefs);
           toast({ key: "chat-feedback", text: f.text });
         },

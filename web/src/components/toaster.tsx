@@ -69,7 +69,7 @@ function Item({ t, reduce }: { t: Toast; reduce: boolean | null }) {
   );
 }
 
-/** Notifications rise from the bottom centre, up to three at once. Mounted once in the main layout. */
+/** Notifications rise from the bottom centre, up to three at once. Mounted once in the root layout, so a film opened by its own link has them too. */
 export function Toaster() {
   const list = useToasts();
   const reduce = useReducedMotion();

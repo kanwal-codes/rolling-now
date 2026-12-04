@@ -72,8 +72,10 @@ export class TasteStore {
 
   /** What people on Rolling Now loved more than they passed on, best first. Empty until enough people have reacted. */
   async crowdFavourites(limit: number): Promise<number[]> {
+    // Among friends this can hint at who loved what, so private titles and people who have turned sharing off are not counted.
     const rows = await this.sql`
-      select tmdb_id from user_title where media_type = 'movie' and (rating is not null or verdict is not null)
+      select tmdb_id from user_title t join app_user u on u.id = t.user_id and u.share_activity
+      where media_type = 'movie' and not t.private and (rating is not null or verdict is not null)
       group by tmdb_id
       having count(distinct user_id) filter (where rating = 'love' or verdict >= 2) >= 2
         and count(*) filter (where rating = 'love' or verdict >= 2) > count(*) filter (where rating = 'pass' or verdict = 0)

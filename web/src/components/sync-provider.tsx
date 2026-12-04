@@ -2,21 +2,32 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useAccount } from "@/lib/account";
-import { library, useLibrary, type Entry, type Verdict } from "@/lib/library";
+import { isEmpty, library, useLibrary, type Entry, type Verdict } from "@/lib/library";
 import { collections, useCollections, type Collection } from "@/lib/collections";
-import { getSettings, settings, useSettings, type Settings } from "@/lib/settings";
+import { detectRegion, getSettings, settings, useSettings, type Settings } from "@/lib/settings";
 import { withDefaults } from "@/lib/preferences";
 import { resumeSync, suspendSync, syncSuspended } from "@/lib/sync-state";
 import type { LocalSnapshot, ServerLibrary, ServerProfile, TitleState } from "@/lib/sync-types";
 import type { MoodKey } from "@/lib/types";
-import { addToListRemote, createListRemote, deleteListRemote, pushProfile, pushTitle, removeFromListRemote, renameListRemote, syncIn } from "@/app/sync-actions";
+import { toast } from "@/lib/toast";
+import { addToListRemote, createListRemote, deleteListRemote, pushProfile, pushTitle, removeFromListRemote, renameListRemote, setListVisibility, syncIn } from "@/app/sync-actions";
 
 /** "off": nobody is signed in (or sign-in is not configured). "loading": the account is being merged and loaded. "ready": changes are being saved to the account. */
 export type SyncStatus = "off" | "loading" | "ready";
 const Status = createContext<SyncStatus>("off");
 export const useSyncStatus = () => useContext(Status);
 
-const titleOf = (e?: Entry): TitleState => ({ saved: !!e?.saved, watched: !!e?.watched, verdict: e?.verdict ?? null, rating: e?.rating ?? null, remind: !!e?.remind });
+const titleOf = (e?: Entry): TitleState => ({
+  saved: !!e?.saved,
+  watched: !!e?.watched,
+  verdict: e?.verdict ?? null,
+  rating: e?.rating ?? null,
+  remind: !!e?.remind,
+  private: !!e?.private,
+  watchedAt: e?.watched ? (e.watchedAt ?? null) : undefined,
+  status: e?.status ?? null,
+  statusAt: e?.status ? e.statusAt : undefined,
+});
 const profileOf = (s: Settings) => ({
   displayName: s.name?.trim() || null,
   region: s.region,
@@ -49,14 +60,19 @@ function applyServer(profile: ServerProfile, data: ServerLibrary) {
       verdict: (i.verdict ?? undefined) as Verdict | undefined,
       rating: i.rating ?? undefined,
       remind: i.remind || undefined,
+      private: i.private || undefined,
       at: i.at,
       watchedAt: i.watchedAt ?? undefined,
+      status: i.status ?? undefined,
+      statusAt: i.statusAt ?? undefined,
+      viewings: i.viewings || undefined,
     };
   }
   library.replaceAll(entries);
   collections.replaceAll(Object.fromEntries(data.lists.map((l) => [l.id, l])));
   settings.set({
-    region: profile.region,
+    // a new account (not through the welcome, no services, still on the default) has not been given a country yet, so this browser's stands
+    region: profile.onboarded || profile.services.length || profile.region !== "CA" ? profile.region : getSettings().region,
     services: profile.services,
     onboarded: profile.onboarded,
     name: profile.displayName ?? undefined,
@@ -80,15 +96,30 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const ready = !!userId && readyFor === userId;
   const base = useRef<{ lib: Record<string, Entry>; lists: Record<string, Collection>; profile: string }>({ lib: {}, lists: {}, profile: "" });
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const takeBack = useCallback((id: string, to: TitleState, was?: Entry) => {
+    const now = library.snapshot();
+    const entry = now[id] ?? was;
+    if (!entry) return;
+    const next = { ...now, [id]: { ...entry, private: to.private || undefined, status: to.status ?? undefined, statusAt: to.statusAt } };
+    if (isEmpty(next[id])) delete next[id];
+    suspendSync();
+    library.replaceAll(next);
+    base.current.lib = library.snapshot();
+    resumeSync();
+    toast({ key: "unsaved", text: "That did not save. Try again", sub: entry.film.title });
+  }, []);
   const enqueue = useCallback((job: () => Promise<unknown>) => {
     queue.current = queue.current.then(job).catch(() => {}); // one at a time, in order; a failed save is retried the next time that item changes
   }, []);
+
+  useEffect(() => void detectRegion(), []);
 
   useEffect(() => {
     if (!signedIn || !userId) return;
     let live = true;
     (async () => {
       suspendSync();
+      await detectRegion(); // so the country is settled before this browser's data is read
       const res = await syncIn(snapshotLocal());
       if (!live) return;
       if (!res.ok) {
@@ -99,11 +130,13 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       base.current = { lib: library.snapshot(), lists: collections.snapshot(), profile: JSON.stringify(profileOf(getSettings())) };
       resumeSync();
       setReadyFor(userId);
+      const { region } = getSettings();
+      if (region !== res.profile.region) enqueue(() => pushProfile({ region })); // the account takes this browser's country straight away
     })();
     return () => {
       live = false;
     };
-  }, [signedIn, userId]);
+  }, [signedIn, userId, enqueue]);
 
   useEffect(() => {
     if (!ready || syncSuspended()) return;
@@ -111,10 +144,16 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     for (const id of new Set([...Object.keys(prev), ...Object.keys(lib)])) {
       const a = titleOf(prev[id]);
       const b = titleOf(lib[id]);
-      if (JSON.stringify(a) !== JSON.stringify(b)) enqueue(() => pushTitle(id, b));
+      if (JSON.stringify(a) === JSON.stringify(b)) continue;
+      const was = prev[id];
+      enqueue(async () => {
+        const saved = await pushTitle(id, b).catch(() => false);
+        // Most saves can wait for the next change. Privacy and "watching" cannot: nobody may be left believing others see something they do not, or the reverse.
+        if (!saved && (a.private !== b.private || (a.status !== b.status && a.watched === b.watched))) takeBack(id, a, was);
+      });
     }
     base.current.lib = lib;
-  }, [lib, ready, enqueue]);
+  }, [lib, ready, enqueue, takeBack]);
 
   useEffect(() => {
     if (!ready || syncSuspended()) return;
@@ -125,7 +164,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       if (a && !b) enqueue(() => deleteListRemote(id));
       else if (!a && b) {
         enqueue(async () => {
-          const made = await createListRemote(b.name, b.films.map((f) => f.id));
+          const made = await createListRemote(b.name, b.films.map((f) => f.id), b.visibility);
           if (!made) return;
           // the account gave the list its own id: swap it in without sending that swap back
           const now = collections.snapshot();
@@ -137,6 +176,11 @@ export function SyncProvider({ children }: { children: ReactNode }) {
           collections.replaceAll({ ...rest, [made.id]: { ...local, id: made.id } });
           base.current.lists = collections.snapshot();
           resumeSync();
+          const chosen = local.visibility ?? "private"; // may have changed while the account was making the list
+          if (chosen !== made.visibility && !(await setListVisibility(made.id, chosen))) {
+            collections.setVisibility(made.id, made.visibility);
+            toast({ key: "visibility", text: "That did not save. Try again", sub: local.name });
+          }
           for (const f of local.films) if (!made.films.some((m) => m.id === f.id)) await addToListRemote(made.id, f.id);
         });
       } else if (a && b) {

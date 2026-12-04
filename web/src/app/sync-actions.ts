@@ -1,7 +1,7 @@
 "use server";
 
 import { userApi } from "@/lib/user-api";
-import type { Feed, LocalSnapshot, ServerLibrary, ServerList, ServerProfile, TitleState } from "@/lib/sync-types";
+import type { Feed, LocalSnapshot, ServerLibrary, ServerList, ServerProfile, TitleState, Visibility } from "@/lib/sync-types";
 
 const isId = (s: string) => /^\d{1,9}$/.test(s);
 const isUuid = (s: string) => /^[0-9a-f-]{36}$/i.test(s);
@@ -15,6 +15,12 @@ export async function syncIn(local: LocalSnapshot): Promise<{ ok: true; profile:
   return { ok: true, profile: profile.data, library: library.data };
 }
 
+/** Everything the account holds, for the download in Settings; null when it could not be fetched. */
+export async function exportAccount(): Promise<Record<string, unknown> | null> {
+  const res = await userApi<Record<string, unknown>>("GET", "/api/me/export");
+  return res.ok ? res.data : null;
+}
+
 export async function pushTitle(filmId: string, state: TitleState): Promise<boolean> {
   if (!isId(filmId)) return false;
   return (await userApi("PUT", `/api/me/titles/movie/${filmId}`, state)).ok;
@@ -24,8 +30,8 @@ export async function pushProfile(patch: Record<string, unknown>): Promise<boole
   return (await userApi("PATCH", "/api/me", patch)).ok;
 }
 
-export async function createListRemote(name: string, filmIds: string[]): Promise<ServerList | null> {
-  const made = await userApi<ServerList>("POST", "/api/me/lists", { name });
+export async function createListRemote(name: string, filmIds: string[], visibility: Visibility = "private"): Promise<ServerList | null> {
+  const made = await userApi<ServerList>("POST", "/api/me/lists", { name, visibility });
   if (!made.ok) return null;
   for (const id of filmIds.filter(isId)) await userApi("PUT", `/api/me/lists/${made.data.id}/items/${id}`);
   return made.data;
@@ -33,6 +39,10 @@ export async function createListRemote(name: string, filmIds: string[]): Promise
 
 export async function renameListRemote(id: string, name: string): Promise<boolean> {
   return isUuid(id) && (await userApi("PATCH", `/api/me/lists/${id}`, { name })).ok;
+}
+
+export async function setListVisibility(id: string, visibility: Visibility): Promise<boolean> {
+  return isUuid(id) && (await userApi("PATCH", `/api/me/lists/${id}`, { visibility })).ok;
 }
 
 /** Turns the list's public link on and returns its token, or null when that failed. */

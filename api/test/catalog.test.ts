@@ -96,6 +96,20 @@ describe("catalogue api", () => {
     expect((await q(""))[0].id).toBe("1003"); // most popular first
   });
 
+  it("search by language, with the number that matched in all beside the page", async () => {
+    const search = async (qs: string) => {
+      const res = await t.app.request(`/api/movies/search?${qs}`);
+      return { films: (await res.json()) as unknown[], total: Number(res.headers.get("x-total-count")) };
+    };
+    const all = await search("");
+    expect(all.total).toBe(all.films.length);
+    const hindi = await search("language=hi");
+    expect(hindi.films.length).toBeGreaterThan(0);
+    expect(hindi.films.length).toBeLessThan(all.films.length);
+    expect(hindi.total).toBe(hindi.films.length);
+    expect((await search("language=xx")).films).toEqual([]);
+  });
+
   it("search on my services uses the region", async () => {
     const q = async (qs: string) => (await get(`/api/movies/search?${qs}`)).json;
     expect(ids(await q("providers=232&region=IN"))).toEqual(["1002"]);

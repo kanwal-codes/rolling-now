@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { apiBase, clearSession, sessionToken, setSession, tokenClaim } from "@/lib/session";
 import * as supabase from "@/lib/supabase-auth";
+import { userApi } from "@/lib/user-api";
 
 export type AuthResult = { ok: true; confirm?: boolean } | { ok: false; error: string };
 export type SessionInfo = { enabled: boolean; signedIn: boolean; id?: string; name?: string; email?: string };
@@ -95,4 +96,18 @@ export async function changePassword(current: string, next: string): Promise<Aut
   if (!check.ok) return { ok: false, error: "Your current password is not right." };
   const res = await supabase.updatePassword(token, next);
   return res.ok ? { ok: true } : res;
+}
+
+/** Deletes the account for good. Asks for the password, like changing it, so a borrowed, still-signed-in browser cannot do it. */
+export async function deleteAccount(password: string): Promise<AuthResult> {
+  if (!enabled()) return off;
+  const token = await sessionToken();
+  const email = token ? tokenClaim(token, "email") : undefined;
+  if (!token || !email) return { ok: false, error: "Sign in again to delete your account." };
+  const check = await supabase.signIn(email, password);
+  if (!check.ok) return { ok: false, error: check.error.replace("Wrong email or password.", "That password is not right.") };
+  const res = await userApi("DELETE", "/api/me");
+  if (!res.ok) return { ok: false, error: res.message || "Your account could not be deleted. Try again in a moment." };
+  await clearSession();
+  return { ok: true };
 }

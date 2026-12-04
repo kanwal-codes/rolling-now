@@ -2,18 +2,22 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useSyncExternalStore, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform, type MotionValue } from "motion/react";
 import { ArrowLeft, Play, ShareNetwork } from "@phosphor-icons/react";
 import { MOODS, REGIONS, type Film, type FilmDetail, type Provider } from "@/lib/types";
 import { useLibrary } from "@/lib/library";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSettings } from "@/lib/settings";
+import { useWide } from "@/lib/use-wide";
 import { PosterCard } from "./poster-card";
 import { useFilmOpener } from "./film-provider";
 import { SaveMenu } from "./save-menu";
 import { ShowtimesLink } from "./showtimes-link";
 import { YourTake } from "./your-take";
+import { FilmFriends, KeepPrivate } from "./film-friends";
+import { FinishSheet, WatchingButton, WatchingNote } from "./watching";
+import { tile } from "./controls";
 import { ProviderLogo } from "./provider-tile";
 import { share } from "@/lib/share";
 import { TrailerDialog } from "./trailer-dialog";
@@ -62,7 +66,7 @@ const round =
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
-      <h2 className="mb-6 text-3xl font-light tracking-tight">{title}</h2>
+      <h2 className="mb-4 text-[22px] font-light leading-7 tracking-tight lg:text-[28px] lg:leading-[34px]">{title}</h2>
       {children}
     </section>
   );
@@ -85,7 +89,7 @@ function WhereToWatch({ detail }: { detail: FilmDetail }) {
   return (
     <Section title="Where to watch">
       {detail.inTheatres?.includes(region) && (
-        <div className="mb-8 grid grid-cols-[72px_1fr] items-center gap-4">
+        <div className="mb-4 grid grid-cols-[56px_1fr] items-center gap-3">
           <h3 className="text-sm font-light text-white/50">Cinema</h3>
           <p className="text-[15px] text-white/90">
             In theatres now in {regionName}. <ShowtimesLink title={detail.title} className="ml-2">Showtimes near me</ShowtimesLink>
@@ -93,25 +97,25 @@ function WhereToWatch({ detail }: { detail: FilmDetail }) {
         </div>
       )}
       {groups.length === 0 ? (
-        <p className="max-w-[48ch] text-lg font-light text-white/60">Not available to stream, rent or buy in {regionName} right now.</p>
+        <p className="max-w-[48ch] text-[15px] font-light text-white/60">Not available to stream, rent or buy in {regionName} right now.</p>
       ) : (
         <>
           {services.length > 0 && (
-            <p className="mb-8 text-xl font-light text-white/90">
+            <p className="mb-4 text-[17px] font-light text-white/90">
               {mine.length ? `On ${[...new Set(mine.map((p) => p.name))].join(" and ")}, in your services.` : "Not on any of your services."}
             </p>
           )}
-          <div className="flex flex-col gap-7">
+          <div className="flex flex-col gap-3">
             {groups.map((g) => (
-              <div key={g.label} className="grid grid-cols-[72px_1fr] items-start gap-4">
-                <h3 className="pt-3 text-sm font-light text-white/50">{g.label}</h3>
-                <ul className="flex flex-wrap gap-3">
+              <div key={g.label} className="grid items-start gap-2 sm:grid-cols-[56px_1fr] sm:gap-3">
+                <h3 className="text-[13px] font-light text-white/55 sm:pt-4">{g.label}</h3>
+                <ul className="flex flex-wrap gap-2">
                   {g.list.map((p) => (
                     <li
                       key={p.id}
-                      className={`flex items-center gap-3 rounded-2xl py-2 pl-2 pr-5 ring-1 ${services.includes(p.id) ? "bg-white/[0.12] ring-white/50" : "bg-white/[0.04] ring-white/10"}`}
+                      className={`flex h-[52px] items-center gap-2.5 rounded-full pl-2 pr-[18px] ring-1 ${services.includes(p.id) ? "bg-white/[0.12] ring-white/50" : "bg-white/[0.04] ring-white/10"}`}
                     >
-                      <ProviderLogo p={p} size={40} />
+                      <ProviderLogo p={p} size={36} />
                       <span className="text-[15px] text-white/90">{p.name}</span>
                     </li>
                   ))}
@@ -121,7 +125,7 @@ function WhereToWatch({ detail }: { detail: FilmDetail }) {
           </div>
         </>
       )}
-      <p className="mt-8 text-sm font-light text-white/45">
+      <p className="mt-3 text-[13px] font-light text-white/55">
         {regionName}.{" "}
         <Link href="/services" className="underline decoration-white/25 underline-offset-4 hover:text-white">
           Change country or services
@@ -185,13 +189,6 @@ function Feel({ detail }: { detail: FilmDetail }) {
   );
 }
 
-
-const subscribeWide = (cb: () => void) => {
-  const mq = window.matchMedia("(min-width: 1024px)");
-  mq.addEventListener("change", cb);
-  return () => mq.removeEventListener("change", cb);
-};
-const useWide = () => useSyncExternalStore(subscribeWide, () => window.matchMedia("(min-width: 1024px)").matches, () => false);
 
 function scrollParent(el: HTMLElement | null): HTMLElement | null {
   for (let p = el?.parentElement ?? null; p; p = p.parentElement) {
@@ -389,6 +386,8 @@ export function FilmView({
   }, [staged]);
 
   const runtime = detail?.runtime ?? film.runtime;
+  const timed = { ...film, runtime: runtime ?? undefined }; // "watching now" lasts the film's length
+  const shareFilm = () => share(`${location.origin}/film/${film.id}`, film.title, film.thumb ?? film.poster);
   const meta = [film.year || null, runtime ? `${runtime} min` : null, detail?.certification, detail?.genres.slice(0, 3).join(", ")]
     .filter(Boolean)
     .join(" · ");
@@ -479,7 +478,27 @@ export function FilmView({
             )}
             {detail?.awards && <AwardsLine film={film.title} awards={detail.awards} />}
           </motion.div>
-          <motion.div {...reveal(0.5)} className="relative mt-9 flex flex-wrap items-center gap-3">
+          {/* Phones: keep it or watch its trailer on one row, then what you did with it as tiles. */}
+          <motion.div {...reveal(0.5)} className="relative mt-6 flex flex-col gap-2 lg:hidden">
+            <div className="flex items-center gap-2">
+              <SaveMenu film={film} meta={taste} variant="button" wide />
+              {detail?.trailer && (
+                <button type="button" aria-label="Play the trailer" title="Trailer" onClick={() => setTrailerOpen(true)} className={`${round} !size-[52px] shrink-0`}>
+                  <Play size={18} weight="fill" />
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              <WatchingButton film={timed} entry={entry} meta={taste} tiles />
+              <YourTake film={film} entry={entry} meta={taste} tiles />
+              <button type="button" onClick={shareFilm} className={tile(false)}>
+                <ShareNetwork size={20} />
+                <span>Share</span>
+              </button>
+            </div>
+            <WatchingNote entry={entry} />
+          </motion.div>
+          <motion.div {...reveal(0.5)} className="relative mt-9 hidden flex-wrap items-center gap-2 lg:flex">
             <SaveMenu film={film} meta={taste} variant="button" />
             {detail?.trailer && (
               <button type="button" onClick={() => setTrailerOpen(true)} className="flex h-12 items-center gap-2 whitespace-nowrap rounded-full bg-white/10 px-6 text-[15px] text-white ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-white/20">
@@ -487,12 +506,19 @@ export function FilmView({
                 Trailer
               </button>
             )}
-            <button type="button" aria-label="Share this film" title="Share this film" onClick={() => share(`${location.origin}/film/${film.id}`, film.title, film.thumb ?? film.poster)} className={round}>
+            <button type="button" aria-label="Share this film" title="Share this film" onClick={shareFilm} className={round}>
               <ShareNetwork size={20} />
             </button>
             {/* What you did with the film, apart from what to do with it. */}
-            <span aria-hidden="true" className="mx-1 hidden h-8 w-px bg-white/20 sm:block" />
-            <YourTake film={film} entry={entry} meta={taste} />
+            <span aria-hidden="true" className="hidden h-8 w-px bg-white/20 xl:block" />
+            {/* moves to the next line as one group where the screen is too narrow for a single row */}
+            <div className="flex items-center gap-2">
+              <WatchingButton film={timed} entry={entry} meta={taste} />
+              <YourTake film={film} entry={entry} meta={taste} />
+            </div>
+            <div className="basis-full empty:hidden">
+              <WatchingNote entry={entry} className="w-fit" />
+            </div>
           </motion.div>
           </div>
 
@@ -522,6 +548,12 @@ export function FilmView({
                 )}
               </dl>
               <WatchLine detail={detail} />
+              {wide && (
+                <div className="mt-6 flex flex-col gap-4">
+                  <FilmFriends film={film} limit={3} />
+                  <KeepPrivate film={film} entry={entry} meta={taste} />
+                </div>
+              )}
             </motion.div>
           )}
         </motion.div>
@@ -537,14 +569,16 @@ export function FilmView({
       </div>
 
       {/* With the pinned hero, everything about the film is on its two screens, so the rest of the page is just recommendations. */}
-      <div className="film-chrome relative z-10 mx-auto max-w-[1280px] snap-start px-4 md:px-10 pb-32 pt-12 lg:flex lg:min-h-[100dvh] lg:flex-col lg:justify-center lg:px-16 lg:py-24">
+      <div className="film-chrome relative z-10 mx-auto max-w-[1280px] snap-start px-4 md:px-10 pb-32 pt-6 lg:flex lg:min-h-[100dvh] lg:flex-col lg:justify-center lg:px-16 lg:py-24">
         <div className="grid gap-20 lg:hidden">
-          <div className="flex flex-col gap-24">
-            <Section title="Story">
-              <p className="max-w-[62ch] text-xl font-light leading-[1.7] text-white/85">{film.overview}</p>
-            </Section>
-
+          <div className="flex flex-col gap-10">
             {detail && <WhereToWatch detail={detail} />}
+            {!wide && <FilmFriends film={film} />}
+            {!wide && <KeepPrivate film={film} entry={entry} meta={taste} />}
+
+            <Section title="Story">
+              <p className="max-w-[62ch] text-[17px] font-light leading-7 text-white/85">{film.overview}</p>
+            </Section>
 
             <Section title="Cast">
               {detail ? (
@@ -633,6 +667,7 @@ export function FilmView({
           {isSample ? "Sample data from public-domain films." : "Movie data from TMDB. This product is not endorsed or certified by TMDB."}
         </p>
       </div>
+      <FinishSheet key={film.id} entry={entry} />
       {trailerOpen && detail?.trailer && <TrailerDialog videoKey={detail.trailer} title={film.title} onClose={() => setTrailerOpen(false)} />}
       {detail && <CastSheet open={castOpen} detail={detail} go={go} onClose={() => setCastOpen(false)} />}
     </div>

@@ -48,7 +48,7 @@ export async function sessionToken(): Promise<string | null> {
   const fresh = await refresh(old);
   try {
     if (fresh) await setSession(fresh);
-    else await clearSession(); // the login was revoked or has expired for good
+    else if (fresh === null) await clearSession(); // the login was revoked or has expired for good; a service out of reach keeps it
   } catch {
     // while a page is rendering cookies cannot be changed; the next action or request will save the new tokens
   }

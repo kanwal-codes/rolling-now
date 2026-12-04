@@ -3,8 +3,11 @@
 @theme inline {
   --color-ground: #0c0c0f;
   --color-surface: #16161b;
+  --color-raised: #1f1f26;
   --color-ink: #f3f2ef;
   --color-muted: #a3a29e;
+  --color-amber: #ffb457; /* only for "watching now" */
+  --color-danger: #ff9d94; /* only for block and delete */
   --font-sans: var(--font-outfit), system-ui, sans-serif;
 }
 

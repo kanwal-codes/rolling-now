@@ -2,6 +2,8 @@
   "version": "0.0.1",
   "configurations": [
     { "name": "web", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "web", "run", "dev"], "port": 3000 },
-    { "name": "web-4000", "runtimeExecutable": "env", "runtimeArgs": ["NEXT_DIST_DIR=.next-4000", "npm", "--prefix", "web", "run", "dev", "--", "-p", "4000"], "port": 4000, "autoPort": false }
+    { "name": "web-4000", "runtimeExecutable": "env", "runtimeArgs": ["NEXT_DIST_DIR=.next-4000", "npm", "--prefix", "web", "run", "dev", "--", "-p", "4000"], "port": 4000, "autoPort": false },
+    { "name": "api-local", "runtimeExecutable": "env", "runtimeArgs": ["DATABASE_URL=postgres://rollingnow:rollingnow@localhost:5433/rollingnow", "ANTHROPIC_API_KEY=", "OPENAI_API_KEY=", "CEREBRAS_API_KEY=", "SUPABASE_SECRET_KEY=", "INGEST_SCHEDULE=false", "npm", "--prefix", "api", "run", "dev"], "port": 8080, "autoPort": false },
+    { "name": "mockup","runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "4555", "--bind", "127.0.0.1", "--directory", "design-preview"], "port": 4555 }
   ]
 }

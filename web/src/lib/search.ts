@@ -1,6 +1,6 @@
 import { cacheLife } from "next/cache";
 import { MOODS, type Film, type FilmDetail, type MoodKey } from "./types";
-import { api } from "./api";
+import { apiGet } from "./api";
 import { sampleFilms } from "./sample";
 
 export type SearchParams = {
@@ -8,12 +8,13 @@ export type SearchParams = {
   mood?: MoodKey;
   runtime?: "90" | "120";
   decade?: string;
+  language?: "en" | "hi";
   sort?: "popular" | "newest" | "rating";
   region?: string;
   providers?: string; // pipe-separated TMDB provider ids; only applies when browsing, not text search
 };
 
-type TMResult = { id: number; title: string; release_date?: string; overview: string; poster_path: string | null; backdrop_path: string | null; genre_ids: number[]; vote_average: number; popularity: number };
+type TMResult = { id: number; original_language?: string; title: string; release_date?: string; overview: string; poster_path: string | null; backdrop_path: string | null; genre_ids: number[]; vote_average: number; popularity: number };
 
 const toFilm = (r: TMResult): Film => ({
   id: String(r.id),
@@ -40,7 +41,8 @@ function sampleSearch(p: SearchParams): Film[] {
     .filter((d) => !p.mood || d.moods.includes(p.mood))
     .filter((d) => !p.runtime || (d.runtime ?? 999) <= Number(p.runtime))
     .filter((d) => !p.providers || streamsOn(d, p))
-    .filter((d) => !p.decade || Math.floor(d.year / 10) * 10 === Number(p.decade));
+    .filter((d) => !p.decade || Math.floor(d.year / 10) * 10 === Number(p.decade))
+    .filter((d) => !p.language || d.language === (p.language === "hi" ? "Hindi" : "English"));
   const by = p.sort === "newest" ? (a: typeof list[0], b: typeof list[0]) => b.year - a.year : p.sort === "rating" ? (a: typeof list[0], b: typeof list[0]) => (b.score ?? 0) - (a.score ?? 0) : (a: typeof list[0], b: typeof list[0]) => (b.votes ?? 0) - (a.votes ?? 0);
   return list.sort(by);
 }
@@ -60,6 +62,7 @@ async function tmdbSearch(p: SearchParams): Promise<Film[]> {
       url.searchParams.set("with_watch_monetization_types", "flatrate|free|ads");
     }
     if (p.mood) url.searchParams.set("with_genres", MOODS.find((m) => m.key === p.mood)!.genres);
+    if (p.language) url.searchParams.set("with_original_language", p.language);
   }
   url.searchParams.set("include_adult", "false");
   const res = await fetch(url, { headers });
@@ -70,10 +73,12 @@ async function tmdbSearch(p: SearchParams): Promise<Film[]> {
     results = results.filter((r) => r.genre_ids.some((g) => ids.includes(g)));
   }
   if (p.decade) results = results.filter((r) => Math.floor((Number((r.release_date ?? "").slice(0, 4)) || 0) / 10) * 10 === Number(p.decade));
+  if (p.q?.trim() && p.language) results = results.filter((r) => r.original_language === p.language);
   return results.map(toFilm);
 }
 
-export async function searchFilms(p: SearchParams): Promise<Film[]> {
+/** A page of films and how many match in all. Without the api there is only the page, so the total is its length. */
+export async function searchFilms(p: SearchParams): Promise<{ films: Film[]; total: number }> {
   "use cache";
   cacheLife("minutes");
   const qs = new URLSearchParams();
@@ -81,18 +86,20 @@ export async function searchFilms(p: SearchParams): Promise<Film[]> {
   if (p.mood) qs.set("mood", p.mood);
   if (p.runtime) qs.set("runtimeMax", p.runtime);
   if (p.decade) qs.set("decade", p.decade);
+  if (p.language) qs.set("language", p.language);
   if (p.sort) qs.set("sort", p.sort);
   if (p.providers) {
     qs.set("providers", p.providers);
     qs.set("region", p.region ?? "CA");
   }
-  const fromApi = await api<Film[]>(`/api/movies/search?${qs}`);
-  if (fromApi) return fromApi;
+  const fromApi = await apiGet<Film[]>(`/api/movies/search?${qs}`);
+  if (fromApi) return { films: fromApi.data, total: Number(fromApi.headers.get("x-total-count")) || fromApi.data.length };
 
-  if (!process.env.TMDB_READ_TOKEN) return sampleSearch(p);
+  const only = (films: Film[]) => ({ films, total: films.length });
+  if (!process.env.TMDB_READ_TOKEN) return only(sampleSearch(p));
   try {
-    return await tmdbSearch(p);
+    return only(await tmdbSearch(p));
   } catch {
-    return sampleSearch(p);
+    return only(sampleSearch(p));
   }
 }

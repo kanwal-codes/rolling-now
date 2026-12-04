@@ -1,5 +1,6 @@
 import { inject } from "vitest";
 import { createApp } from "../src/app.ts";
+import type { RemoveLogin } from "../src/auth.ts";
 import { Awards } from "../src/catalog/awards.ts";
 import { loadConfig } from "../src/config.ts";
 import { connect, type Sql } from "../src/db.ts";
@@ -75,10 +76,10 @@ export const vec = (...head: number[]) => Array.from({ length: 1536 }, (_, i) =>
 
 export const sqlForTests = (): Sql => connect(inject("dbUrl"), { max: 4 });
 
-export const resetDb = (sql: Sql) => sql`truncate movie, person, provider, app_user, chat_log cascade`;
+export const resetDb = (sql: Sql) => sql`truncate movie, person, provider, app_user, chat_log, deleted_account cascade`;
 
 /** Everything wired against the test database, with the model and embeddings stubbed. Sign-in accepts a token that is just a user id. */
-export function testApp(sql: Sql, overrides: { intent?: IntentParser; embeddings?: EmbeddingClient; cronSecret?: string; awards?: Awards } = {}) {
+export function testApp(sql: Sql, overrides: { intent?: IntentParser; embeddings?: EmbeddingClient; cronSecret?: string; awards?: Awards; removeLogin?: RemoveLogin } = {}) {
   const cfg = loadConfig({});
   // no awards unless a test brings its own, so the real file never leaks into expectations
   const services = buildServices(cfg, sql, { ...overrides, awards: overrides.awards ?? new Awards({ built: "", films: {} }) });

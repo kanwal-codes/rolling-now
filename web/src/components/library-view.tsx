@@ -131,8 +131,8 @@ function WatchedHistory({ entries }: { entries: Entry[] }) {
   );
 }
 
-export function LibraryView() {
-  const [tab, setTab] = useState<Tab>("watchlist");
+export function LibraryView({ start = "watchlist" }: { start?: Tab }) {
+  const [tab, setTab] = useState<Tab>(start);
   const reduce = useReducedMotion();
   const lib = useLibrary();
   const entries = useMemo(() => Object.values(lib).sort((a, b) => b.at - a.at), [lib]);

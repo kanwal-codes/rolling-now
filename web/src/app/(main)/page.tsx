@@ -4,6 +4,7 @@ import { Hero } from "@/components/hero";
 import { Because, Break, JoinBand, Moods } from "@/components/discover";
 import { FirstRun } from "@/components/first-run";
 import { Explore, ForYou } from "@/components/for-you";
+import { LiveNow } from "@/components/watching";
 import { PosterRow, Section, TopTen } from "@/components/home-cards";
 import { MyServices, Timely } from "@/components/timely";
 
@@ -18,6 +19,7 @@ export default async function Home() {
     <main>
       <FirstRun />
       <Hero picks={home.picks} surprise={surprise} />
+      <LiveNow />
       <ForYou />
       <MyServices />
       {home.top?.length ? (

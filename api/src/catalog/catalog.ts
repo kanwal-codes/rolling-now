@@ -45,6 +45,7 @@ export interface SearchQuery {
   mood?: string | null;
   runtimeMax?: number | null;
   decade?: number | null;
+  language?: string | null;
   sort?: string | null;
   region?: string | null;
   providers?: number[];
@@ -273,8 +274,9 @@ export class Catalog {
     return out;
   }
 
-  async search(s: SearchQuery): Promise<Film[]> {
-    const b = new Builder().add(`select ${COLS} from movie m left join movie_tag t on t.movie_id = m.id where m.poster_path is not null`);
+  /** A page of films, and how many match in all (0 for a page past the end). */
+  async search(s: SearchQuery): Promise<{ films: Film[]; total: number }> {
+    const b = new Builder().add(`select ${COLS}, count(*) over()::int as total from movie m left join movie_tag t on t.movie_id = m.id where m.poster_path is not null`);
     const text = !!s.q && s.q.trim() !== "";
     const q = s.q?.trim() ?? "";
     const like = `%${likeEscape(q)}%`;
@@ -283,6 +285,7 @@ export class Catalog {
     }
     if (s.mood && s.mood in GENRE_MOODS) b.add(` and ${MOOD_MATCH}`, TAG_MOODS[s.mood], GENRE_MOODS[s.mood]);
     if (s.runtimeMax != null) b.add(" and m.runtime <= ?", s.runtimeMax);
+    if (s.language) b.add(" and m.original_language = ?", s.language);
     if (s.decade != null) b.add(" and m.release_date >= ?::date and m.release_date < ?::date", `${s.decade}-01-01`, `${s.decade + 10}-01-01`);
     if (s.providers?.length) {
       b.add(" and exists (select 1 from movie_provider mpv where mpv.movie_id = m.id and mpv.region = ? and mpv.provider_id = any(?::int[]) and mpv.kind = any(?::text[]))", s.region ?? "CA", s.providers, STREAMING);
@@ -294,7 +297,8 @@ export class Catalog {
     else if (text) b.add(" order by case when m.title ilike ? then greatest(similarity(m.title, ?), 0.5) when similarity(m.title, ?) >= 0.3 then similarity(m.title, ?) else 0 end desc, m.popularity desc nulls last", like, q, q, q);
     else b.add(" order by m.popularity desc nulls last");
     b.add(` limit ${PAGE_SIZE} offset ${Math.max(0, s.page ?? 0) * PAGE_SIZE}`);
-    return (await b.run(this.sql)).map((r) => film(r));
+    const rows = await b.run(this.sql);
+    return { films: rows.map((r) => film(r)), total: rows[0]?.total ?? 0 };
   }
 
   /** Films whose feel is closest to a free-text description, e.g. "a warm hug after a terrible day". */

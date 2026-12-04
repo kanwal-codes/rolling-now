@@ -5,13 +5,15 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Image from "next/image";
-import { ChartBar, GearSix, SignOut, SlidersHorizontal, Television, User, UserCircle } from "@phosphor-icons/react";
+import { ChartBar, GearSix, SignOut, SlidersHorizontal, Television, User, UserCircle, UsersThree } from "@phosphor-icons/react";
 import { useAccount } from "@/lib/account";
 import { REGIONS } from "@/lib/types";
 import { useSettings } from "@/lib/settings";
+import { refreshRequestCount, useRequestCount } from "@/lib/requests";
 
 const items = [
   { href: "/profile", label: "Profile", Icon: UserCircle },
+  { href: "/friends", label: "Friends", Icon: UsersThree },
   { href: "/preferences", label: "Preferences", Icon: SlidersHorizontal },
   { href: "/taste", label: "Taste profile", Icon: ChartBar },
   { href: "/services", label: "My services", Icon: Television },
@@ -37,6 +39,11 @@ export function ProfileMenu() {
   const [openAt, setOpenAt] = useState<string | null>(null); // the page it was opened on, so navigating closes it
   const open = openAt === path;
   const setOpen = (v: boolean) => setOpenAt(v ? path : null);
+  const requests = useRequestCount();
+  const waiting = account.signedIn ? requests : 0;
+  useEffect(() => {
+    if (account.signedIn) void refreshRequestCount();
+  }, [account.signedIn, path]);
   const wrap = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
 
@@ -59,7 +66,7 @@ export function ProfileMenu() {
 
   const hydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
   const guest = account.enabled && account.loaded && !account.signedIn; // sign-in exists here and nobody is signed in
-  const here = ["/profile", "/settings", "/services", "/preferences"].some((p) => path.startsWith(p));
+  const here = ["/profile", "/settings", "/services", "/preferences", "/friends"].some((p) => path.startsWith(p));
   const country = REGIONS.find((r) => r.code === region)?.name ?? region;
 
   // Until the page is live and we know who is signed in, keep the corner empty rather than flash the wrong thing (and match the server's HTML).
@@ -86,13 +93,14 @@ export function ProfileMenu() {
           <button
             ref={trigger}
             type="button"
-            aria-label="Account menu"
+            aria-label={waiting ? `Account menu, ${waiting} follow ${waiting === 1 ? "request" : "requests"} waiting` : "Account menu"}
             aria-expanded={open}
             aria-haspopup="true"
             onClick={() => setOpen(!open)}
-            className={`grid size-12 place-items-center rounded-full bg-black/40 ring-1 backdrop-blur-xl transition-colors hover:bg-black/60 ${open || here ? "ring-white/60" : "ring-white/10"}`}
+            className={`relative grid size-12 place-items-center rounded-full bg-black/40 ring-1 backdrop-blur-xl transition-colors hover:bg-black/60 ${open || here ? "ring-white/60" : "ring-white/10"}`}
           >
             <Avatar name={name} src={account.imageUrl} size={36} />
+            {waiting > 0 && <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-white px-1 text-[11px] font-medium tabular-nums text-black">{waiting}</span>}
           </button>
         )}
       </div>
@@ -128,6 +136,7 @@ export function ProfileMenu() {
                   >
                     <Icon size={20} className="text-white/60" />
                     {label}
+                    {href === "/friends" && waiting > 0 && <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-white px-1.5 text-[13px] font-medium tabular-nums text-black">{waiting}</span>}
                   </Link>
                 </li>
               ))}

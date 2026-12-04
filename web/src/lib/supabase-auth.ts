@@ -71,12 +71,14 @@ export async function signIn(email: string, password: string): Promise<Outcome<{
   }
 }
 
-export async function refresh(refreshToken: string): Promise<Tokens | null> {
+/** Fresh tokens; null when Supabase refuses the login; undefined when it could not be asked, which says nothing about the login. */
+export async function refresh(refreshToken: string): Promise<Tokens | null | undefined> {
   try {
     const { status, json } = await call("/token?grant_type=refresh_token", { body: { refresh_token: refreshToken } });
+    if (status === 429 || status >= 500) return undefined;
     return status < 400 ? tokensOf(json) : null;
   } catch {
-    return null;
+    return undefined;
   }
 }
 

@@ -16,7 +16,7 @@ const items = [
 ];
 
 /** Pages you go into and come back out of (settings, a person) show only a back button; the main row with the logo, the tabs and the account stays on the main pages. */
-const INNER = ["/services", "/settings", "/profile", "/preferences", "/taste", "/person", "/for-you", "/list"];
+const INNER = ["/services", "/settings", "/profile", "/preferences", "/taste", "/person", "/for-you", "/list", "/friends", "/u"];
 
 const glass = "bg-black/40 backdrop-blur-xl ring-1 ring-white/10";
 const round = "grid size-11 place-items-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white";
@@ -83,7 +83,7 @@ export function PillNav() {
       data-scrolled={scrolled}
       className={`group/head fixed inset-x-0 top-0 z-50 px-4 transition-[opacity,translate,visibility,padding,background-color] duration-200 ease-out md:px-6 lg:px-10 in-data-[film-open=true]:invisible in-data-[film-open=true]:opacity-0 motion-reduce:transition-none ${
         scrolled ? "bg-ground/85 py-2.5 backdrop-blur-xl md:py-3" : "pointer-events-none py-4 md:py-6"
-      } ${down ? "max-md:-translate-y-full max-md:focus-within:translate-y-0" : ""}`}
+      } ${down && !searching ? "max-md:-translate-y-full max-md:focus-within:translate-y-0" : "" /* Search keeps its header: the filter row sticks under it */}`}
     >
       <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-3 lg:grid lg:grid-cols-[1fr_auto_1fr]">
         <Link

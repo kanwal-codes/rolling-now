@@ -4,6 +4,7 @@ import "./globals.css";
 import { Providers } from "@/components/providers";
 import { AccountProvider } from "@/lib/account";
 import { SyncProvider } from "@/components/sync-provider";
+import { Toaster } from "@/components/toaster";
 
 const outfit = Outfit({
   variable: "--font-outfit",
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Providers>
           <AccountProvider>
             <SyncProvider>{children}</SyncProvider>
+            <Toaster />
           </AccountProvider>
         </Providers>
       </body>

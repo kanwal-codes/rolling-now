@@ -57,7 +57,7 @@ function ids(s: string | undefined): number[] {
   return parts.map(Number);
 }
 
-/** The routes. Everything is public except /api/me, which needs a valid login token. */
+/** The routes. Everything is public except /api/me, /api/users and /api/reports, which need a valid login token. */
 export function createApp(s: Services, verify: Verify, cronSecret = "") {
   const app = new Hono<Env>();
 
@@ -94,6 +94,9 @@ export function createApp(s: Services, verify: Verify, cronSecret = "") {
   };
   app.use("/api/me", signedIn);
   app.use("/api/me/*", signedIn);
+  // Anything that names another person is for signed-in people only.
+  app.use("/api/users/*", signedIn);
+  app.use("/api/reports", signedIn);
 
   const health = async (c: Context<Env>) => {
     await s.sql`select 1`;
@@ -121,18 +124,20 @@ export function createApp(s: Services, verify: Verify, cronSecret = "") {
 
   app.get("/api/movies/search", async (c) => {
     const q = c.req.query();
-    return c.json(
-      await s.catalog.search({
-        q: q.q,
-        mood: q.mood,
-        runtimeMax: int(q.runtimeMax, "runtimeMax"),
-        decade: int(q.decade, "decade"),
-        sort: q.sort,
-        region: q.region,
-        providers: ids(q.providers),
-        page: int(q.page, "page") ?? 0,
-      }),
-    );
+    const found = await s.catalog.search({
+      q: q.q,
+      mood: q.mood,
+      runtimeMax: int(q.runtimeMax, "runtimeMax"),
+      decade: int(q.decade, "decade"),
+      language: q.language,
+      sort: q.sort,
+      region: q.region,
+      providers: ids(q.providers),
+      page: int(q.page, "page") ?? 0,
+    });
+    // The body stays a plain list of films; the number that matched in all travels beside it.
+    c.header("x-total-count", String(found.total));
+    return c.json(found.films);
   });
 
   /** Describe a feeling, get films that feel like it. ponytail: no rate limit yet (SPEC 8.3 adds one with the chat in M3); each call costs one embedding. */
@@ -283,6 +288,54 @@ export function createApp(s: Services, verify: Verify, cronSecret = "") {
   const me = (c: Context<Env>) => s.users.ensureUser(c.get("claims")!);
   const noContent = (c: Context<Env>) => c.body(null, 204);
 
+  // ---- other people. Every answer goes through the social service, where an unknown handle and a block look the same.
+
+  const handleOf = (c: Context<Env>) => c.req.param("handle") ?? "";
+
+  app.get("/api/users/search", async (c) => c.json(await s.social.search(await me(c), c.req.query("q") ?? "")));
+  app.get("/api/users/:handle", async (c) => c.json(await s.social.profile(await me(c), handleOf(c))));
+  app.post("/api/users/:handle/follow", async (c) => c.json(await s.social.follow(await me(c), handleOf(c))));
+  app.delete("/api/users/:handle/follow", async (c) => {
+    await s.social.unfollow(await me(c), handleOf(c));
+    return noContent(c);
+  });
+  app.post("/api/users/:handle/block", async (c) => {
+    await s.social.block(await me(c), handleOf(c));
+    return noContent(c);
+  });
+  app.delete("/api/users/:handle/block", async (c) => {
+    await s.social.unblock(await me(c), handleOf(c));
+    return noContent(c);
+  });
+  app.post("/api/reports", async (c) => {
+    const b = await body(c);
+    await s.social.report(await me(c), b.handle, b.reason, b.listId);
+    return noContent(c);
+  });
+
+  app.get("/api/me/handle", async (c) => c.json(await s.social.handleAvailable(await me(c), c.req.query("handle") ?? "")));
+  app.get("/api/me/follow-requests", async (c) => c.json(await s.social.requests(await me(c))));
+  for (const [verb, accept] of [["accept", true], ["decline", false]] as const) {
+    app.post(`/api/me/follow-requests/:handle/${verb}`, async (c) => {
+      await s.social.decide(await me(c), c.req.param("handle") ?? "", accept);
+      return noContent(c);
+    });
+  }
+  app.get("/api/me/followers", async (c) => c.json(await s.social.followers(await me(c))));
+  app.get("/api/me/following", async (c) => c.json(await s.social.following(await me(c))));
+  app.delete("/api/me/followers/:handle", async (c) => {
+    await s.social.removeFollower(await me(c), handleOf(c));
+    return noContent(c);
+  });
+  app.get("/api/me/blocks", async (c) => c.json(await s.social.blocks(await me(c))));
+  app.get("/api/me/diary", async (c) => {
+    const user = await me(c);
+    return c.json(await s.social.diary(user, user));
+  });
+  app.get("/api/me/friends/now", async (c) => c.json(await s.social.friendsNow(await me(c))));
+  app.get("/api/me/friends/activity", async (c) => c.json(await s.social.activity(await me(c))));
+  app.get("/api/me/friends/titles/:mediaType/:id", async (c) => c.json(await s.social.onTitle(await me(c), c.req.param("mediaType"), pathInt(c.req.param("id"), "id"))));
+
   /** Who the token belongs to: how the web app knows someone is signed in, and shows their name. */
   app.get("/api/me/session", async (c) => c.json(await s.users.account(await me(c))));
   app.get("/api/me", async (c) => c.json(await s.users.profile(await me(c))));
@@ -317,15 +370,15 @@ export function createApp(s: Services, verify: Verify, cronSecret = "") {
   app.put("/api/me/titles/:mediaType/:id", async (c) => {
     const source = c.req.query("source") ?? "detail";
     const st = await s.users.setTitle(await me(c), c.req.param("mediaType"), pathInt(c.req.param("id"), "id"), await body(c), source.length > 20 ? "detail" : source);
-    return c.json({ saved: st.saved, watched: st.watched, verdict: st.verdict ?? "", rating: st.rating ?? "", remind: st.remind });
+    return c.json({ saved: st.saved, watched: st.watched, verdict: st.verdict ?? "", rating: st.rating ?? "", remind: st.remind, private: st.private, status: st.status ?? "" });
   });
 
   app.post("/api/me/lists", async (c) => {
     const b = await body(c);
-    return c.json(await s.users.createList(await me(c), b.name, typeof b.filmId === "number" ? Math.trunc(b.filmId) : null));
+    return c.json(await s.users.createList(await me(c), b.name, typeof b.filmId === "number" ? Math.trunc(b.filmId) : null, b.visibility));
   });
   app.patch("/api/me/lists/:id", async (c) => {
-    await s.users.renameList(await me(c), pathUuid(c.req.param("id")), (await body(c)).name);
+    await s.users.updateList(await me(c), pathUuid(c.req.param("id")), await body(c));
     return noContent(c);
   });
   app.put("/api/me/lists/:id/share", async (c) => c.json({ token: await s.users.shareList(await me(c), pathUuid(c.req.param("id")), true) }));
@@ -348,7 +401,10 @@ export function createApp(s: Services, verify: Verify, cronSecret = "") {
 
   /** Bring in what the browser already had, on first sign-in. */
   app.post("/api/me/import", async (c) => c.json(await s.users.importLocal(await me(c), await body(c))));
-  app.get("/api/me/export", async (c) => c.json(await s.users.export(await me(c))));
+  app.get("/api/me/export", async (c) => {
+    const user = await me(c);
+    return c.json({ ...(await s.users.export(user)), social: await s.social.export(user) });
+  });
   app.post("/api/me/reset-taste", async (c) => {
     await s.users.resetTaste(await me(c));
     return noContent(c);
