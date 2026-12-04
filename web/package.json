@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "check:tmdb": "node --env-file-if-exists=.env.local scripts/check-tmdb.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
