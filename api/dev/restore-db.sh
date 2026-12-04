@@ -5,15 +5,25 @@
 # Needs Docker only for the pg_restore client, so nothing to install. Never prints the password.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-if [ -f api/.env.shared ]; then set -a; . api/.env.shared; set +a; fi
+# Read the values instead of sourcing the file: a "$" or "&" in a password must not be run as shell.
+if [ -f api/.env.shared ]; then
+  for k in DATABASE_URL DATABASE_USER DATABASE_PASSWORD; do
+    v="$(sed -n "s/^$k=//p" api/.env.shared | tail -n 1)"
+    v="${v%$'\r'}"
+    if [[ "$v" == \"*\" || "$v" == \'*\' ]]; then v="${v:1:${#v}-2}"; fi
+    if [ -n "$v" ]; then printf -v "$k" '%s' "$v"; fi
+  done
+fi
 : "${DATABASE_URL:?set DATABASE_URL (see README, Shared database)}"
 [ -f data/catalogue.dump ] || { echo "data/catalogue.dump is missing. Ask the team for it (it is not in git)."; exit 1; }
 
 url="${DATABASE_URL#jdbc:}"; url="${url#postgresql://}"; url="${url#postgres://}"
 user="${DATABASE_USER:-}"; password="${DATABASE_PASSWORD:-}"
 if [[ "$url" == *@* ]]; then
-  creds="${url%%@*}"; url="${url#*@}"
-  user="${creds%%:*}"; [[ "$creds" == *:* ]] && password="${creds#*:}"
+  # Split at the LAST "@" (a password may contain one), then undo percent-encoding such as %40.
+  creds="${url%@*}"; url="${url##*@}"
+  user="${creds%%:*}"
+  if [[ "$creds" == *:* ]]; then enc="${creds#*:}"; enc="${enc//\\/\\\\}"; printf -v password '%b' "${enc//\%/\\x}"; fi
 fi
 : "${user:?no user in DATABASE_URL or DATABASE_USER}" "${password:?no password in DATABASE_URL or DATABASE_PASSWORD}"
 target="${url%%\?*}"

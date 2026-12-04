@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useRef, useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { MagnifyingGlass, X } from "@phosphor-icons/react";
 import { BackButton } from "./back-button";
 import { ProfileMenu } from "./profile-menu";
@@ -16,7 +16,7 @@ const items = [
 ];
 
 /** Pages you go into and come back out of (settings, a person) show only a back button; the main row with the logo, the tabs and the account stays on the main pages. */
-const INNER = ["/services", "/settings", "/profile", "/preferences", "/taste", "/person", "/for-you", "/list"];
+const INNER = ["/services", "/settings", "/profile", "/preferences", "/taste", "/person", "/for-you", "/list", "/friends", "/u"];
 
 const glass = "bg-black/40 backdrop-blur-xl ring-1 ring-white/10";
 const round = "grid size-11 place-items-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white";
@@ -37,6 +37,28 @@ export function Reel({ className }: { className?: string }) {
   );
 }
 
+/** Whether the page has been scrolled off its top, and whether the last real movement was downwards. */
+function useHeaderScroll(path: string) {
+  const [state, setState] = useState({ scrolled: false, down: false });
+  useEffect(() => {
+    let last = window.scrollY;
+    const on = () => {
+      const y = window.scrollY;
+      const moved = Math.abs(y - last) > 6;
+      const down = y > last && y > 200;
+      if (moved) last = y;
+      setState((s) => {
+        const next = { scrolled: y > 40, down: moved ? down : s.down && y > 40 };
+        return next.scrolled === s.scrolled && next.down === s.down ? s : next;
+      });
+    };
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, [path]);
+  return state;
+}
+
 export function PillNav() {
   const path = usePathname();
   const searching = path.startsWith("/search");
@@ -45,6 +67,7 @@ export function PillNav() {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
+  const { scrolled, down } = useHeaderScroll(path);
   const close = () => {
     setOpen(false);
     setQ("");
@@ -54,23 +77,32 @@ export function PillNav() {
   const fade = { initial: reduce ? false : { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.25, delay: 0.12 } } as const;
   if (inner) return <BackButton />;
   return (
-    <header className={`pointer-events-none fixed inset-x-0 top-4 z-50 px-3 sm:top-6 sm:px-10 transition-[opacity,transform,visibility] duration-300 ease-out in-data-[tabs-stuck=true]:invisible in-data-[tabs-stuck=true]:-translate-y-6 in-data-[tabs-stuck=true]:opacity-0 in-data-[film-open=true]:invisible in-data-[film-open=true]:opacity-0 motion-reduce:transition-none`}>
-      <div className="mx-auto grid max-w-[1600px] grid-cols-[1fr_auto] items-center sm:grid-cols-[1fr_auto_1fr]">
+    <>
+    {/* Clear over the top of a page; once scrolled it takes a dark backing, and on phones it steps aside while the page moves down. */}
+    <header
+      data-scrolled={scrolled}
+      className={`group/head fixed inset-x-0 top-0 z-50 px-4 transition-[opacity,translate,visibility,padding,background-color] duration-200 ease-out md:px-6 lg:px-10 in-data-[film-open=true]:invisible in-data-[film-open=true]:opacity-0 motion-reduce:transition-none ${
+        scrolled ? "bg-ground/85 py-2.5 backdrop-blur-xl md:py-3" : "pointer-events-none py-4 md:py-6"
+      } ${down && !searching ? "max-md:-translate-y-full max-md:focus-within:translate-y-0" : "" /* Search keeps its header: the filter row sticks under it */}`}
+    >
+      <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-3 lg:grid lg:grid-cols-[1fr_auto_1fr]">
         <Link
           href="/"
           aria-label="Rolling Now home"
-          className={`pointer-events-auto hidden size-12 place-items-center justify-self-start rounded-full text-white sm:grid ${glass}`}
+          className={`pointer-events-auto grid size-12 place-items-center justify-self-start rounded-full text-white ${glass}`}
         >
           <Reel className="size-6" />
         </Link>
 
-        <nav aria-label="Main" className="pointer-events-auto flex items-center gap-3 justify-self-start sm:justify-self-auto">
+        <nav aria-label="Main" className="pointer-events-auto hidden items-center gap-3 md:flex">
           <motion.div
             layout
             style={{ borderRadius: 9999 }}
             transition={{ layout: { duration: reduce ? 0 : 0.5, ease: [0.32, 0.72, 0, 1] } }}
             className={`flex items-center gap-1 p-1 ${glass} ${open ? "w-[min(560px,56vw)]" : ""}`}
           >
+            {/* initial={false}: the pill is simply there on arrival, and fades only when it swaps with the search field */}
+            <AnimatePresence initial={false}>
             {open ? (
               <motion.form
                 key="bar"
@@ -112,8 +144,8 @@ export function PillNav() {
                       aria-current={active ? "page" : undefined}
                       className={
                         active
-                          ? "rounded-full bg-white px-3.5 py-2.5 text-[15px] font-medium text-black sm:px-5"
-                          : "rounded-full px-3.5 py-2.5 text-[15px] font-normal text-white/75 transition-colors hover:bg-white/10 hover:text-white sm:px-5"
+                          ? "rounded-full bg-white px-3.5 py-2.5 text-[15px] font-medium text-black lg:px-5"
+                          : "rounded-full px-3.5 py-2.5 text-[15px] font-normal text-white/75 transition-colors hover:bg-white/10 hover:text-white lg:px-5"
                       }
                     >
                       {item.label}
@@ -132,11 +164,40 @@ export function PillNav() {
                 </button>
               </motion.div>
             )}
+            </AnimatePresence>
           </motion.div>
         </nav>
 
         <ProfileMenu />
       </div>
     </header>
+    <TabBar path={path} />
+    </>
+  );
+}
+
+const tabs = [...items, { label: "Search", href: "/search" }];
+
+/** Phones get the main row at the bottom, within reach of a thumb; the top keeps only the logo and the account. */
+function TabBar({ path }: { path: string }) {
+  return (
+    <nav
+      aria-label="Main"
+      className={`fixed inset-x-2.5 bottom-[max(0.625rem,env(safe-area-inset-bottom))] z-50 flex rounded-full p-1.5 md:hidden in-data-[film-open=true]:invisible ${glass}`}
+    >
+      {tabs.map((t) => {
+        const active = t.href === "/" ? path === "/" : path.startsWith(t.href);
+        return (
+          <Link
+            key={t.href}
+            href={t.href}
+            aria-current={active ? "page" : undefined}
+            className={`grid min-h-12 flex-1 place-items-center rounded-full text-[13px] ${active ? "bg-white font-medium text-black" : "text-white/80"}`}
+          >
+            {t.label}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }

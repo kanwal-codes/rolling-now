@@ -31,7 +31,7 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
   // A last step offers an account to anyone who is not signed in (and only where accounts exist at all).
   const signedOut = account.enabled && account.loaded && !account.signedIn;
   // Loving films is saved to an account, so a signed-out visitor is not asked to pick films; they are offered the account instead.
-  const kinds = [0, 1, ...(signedOut ? [] : [2]), 3, ...(signedOut ? [4] : [])];
+  const kinds = [1, ...(signedOut ? [] : [2]), 3, ...(signedOut ? [4] : [])];
   const steps = kinds.length;
   const kind = kinds[Math.min(step, steps - 1)];
   const last = step === steps - 1;
@@ -58,16 +58,16 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
   const items = providers?.region === region ? providers.items : null;
   const lovedCount = films.filter(({ film }) => lib[film.id]?.rating === "love").length;
 
-  const heading = [
-    ["Where are you watching from?", "We use this to show what you can stream, rent or buy near you."],
-    ["Which services do you have?", "Pick any that apply. You can change this later in My services."],
-    ["Pick a few films you love.", "Three or more is plenty. This is how your first recommendations get a taste."],
-    ["What should we skip?", "Tap anything you would rather not see, and pick how far back films may go. You can change this any time in Your taste."],
-    ["Keep your picks.", "Create a free account to keep your library, lists and taste on every device, and get recommendations that keep learning from what you love."],
-  ][kind];
+  const country = REGIONS.find((r) => r.code === region)?.name ?? region;
+  const heading = {
+    1: ["Which services do you have?", `These are the ones in ${country}. Pick any that apply. You can change them, or the country, later in My services.`],
+    2: ["Pick a few films you love.", "Three or more is plenty. This is how your first recommendations get a taste."],
+    3: ["What should we skip?", "Tap anything you would rather not see, and pick how far back films may go. You can change this any time in Your taste."],
+    4: ["Keep your picks.", "Create a free account to keep your library, lists and taste on every device, and get recommendations that keep learning from what you love."],
+  }[kind as 1 | 2 | 3 | 4];
 
   return (
-    <div className="mx-auto flex min-h-[100dvh] max-w-[1280px] flex-col px-10 py-10 lg:px-16">
+    <div className="mx-auto flex min-h-[100dvh] max-w-[1280px] flex-col px-4 md:px-10 py-10 lg:px-16">
       <header className="flex items-center justify-between">
         <Link href="/" aria-label="Rolling Now home" className="grid size-12 place-items-center rounded-full bg-black/40 text-white ring-1 ring-white/10">
           <Reel className="size-6" />
@@ -95,23 +95,6 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
           <p className="mt-5 max-w-[52ch] text-xl font-light leading-relaxed text-white/65">{heading[1]}</p>
 
           <div className="mt-14">
-            {kind === 0 && (
-              <div role="radiogroup" aria-label="Country" className="flex flex-wrap gap-3">
-                {REGIONS.map((r) => (
-                  <button
-                    key={r.code}
-                    type="button"
-                    role="radio"
-                    aria-checked={r.code === region}
-                    onClick={() => r.code !== region && settings.setRegion(r.code)}
-                    className={`rounded-full px-8 py-4 text-lg ring-1 transition-colors ${r.code === region ? "bg-white text-black ring-white" : "text-white/85 ring-white/20 hover:bg-white/10"}`}
-                  >
-                    {r.name}
-                  </button>
-                ))}
-              </div>
-            )}
-
             {kind === 1 &&
               (items ? (
                 <ul className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
@@ -176,7 +159,7 @@ export function Onboarding({ films }: { films: { film: Film; moods: MoodKey[] }[
                   const on = lib[film.id]?.rating === "love";
                   return (
                     <li key={film.id}>
-                      <button type="button" aria-pressed={on} aria-label={film.title} onClick={() => library.rate(film, "love", { moods })} className="group block w-full text-left">
+                      <button type="button" aria-pressed={on} aria-label={film.title} onClick={() => library.rate(film, "love", { moods, undated: true })} className="group block w-full text-left">
                         <span className={`relative block aspect-[2/3] overflow-hidden rounded-[14px] bg-surface transition-shadow ${on ? "ring-4 ring-white" : "ring-1 ring-white/10 group-hover:ring-2 group-hover:ring-white/70"}`}>
                           {film.poster && <Image src={film.poster} alt="" fill sizes="180px" className={`object-cover object-top transition-opacity ${on ? "" : "opacity-85 group-hover:opacity-100"}`} />}
                           {on && (

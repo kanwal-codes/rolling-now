@@ -46,6 +46,25 @@ describe("catalogue api", () => {
     expect(ids(json.moods.eerie)).toEqual(["1003"]);
   });
 
+  it("the numbered list holds only films that are out and have at least 100 votes, most popular first", async () => {
+    await put(t.services, movie(1010, "Not Out Yet", "en", today(30), 100, "18:Drama", 999, 500, 7), ALL);
+    await put(t.services, movie(1011, "Barely Seen", "en", "2025-01-01", 100, "18:Drama", 998, 99, 7), ALL);
+    expect(ids((await get("/api/home")).json.top)).toEqual(["1003", "1001", "1002", "1004"]);
+  });
+
+  it("new and coming films go by date on the New page and by popularity when asked", async () => {
+    await put(t.services, movie(1020, "Quiet Soon", "en", today(5), 100, "18:Drama", 1, 0, 0, today(5), watch("CA", "flatrate", 8, "Netflix")), ALL);
+    await put(t.services, movie(1021, "Loud Later", "en", today(40), 100, "18:Drama", 500, 0, 0, today(40)), ALL);
+    await put(t.services, movie(1022, "Fresh Quiet", "en", today(-5), 100, "18:Drama", 2, 10, 6, null, watch("CA", "flatrate", 8, "Netflix")), ALL);
+    await put(t.services, movie(1023, "Older Hit", "en", today(-60), 100, "18:Drama", 400, 900, 7, null, watch("CA", "flatrate", 8, "Netflix")), ALL);
+    const byDate = (await get("/api/new?region=CA&providers=8")).json;
+    expect(ids(byDate.upcoming)).toEqual(["1020", "1001", "1021"]); // 1001, from the setup, opens in ten days
+    expect(ids(byDate.landed).indexOf("1022")).toBeLessThan(ids(byDate.landed).indexOf("1023"));
+    const popular = (await get("/api/new?region=CA&providers=8&order=popular")).json;
+    expect(ids(popular.upcoming)).toEqual(["1021", "1001", "1020"]);
+    expect(ids(popular.landed).indexOf("1023")).toBeLessThan(ids(popular.landed).indexOf("1022"));
+  });
+
   it("film detail carries credits, availability, moods and similar", async () => {
     const { status, json: d } = await get("/api/movies/1001");
     expect(status).toBe(200);
@@ -75,6 +94,20 @@ describe("catalogue api", () => {
     expect((await q("sort=newest"))[0].id).toBe("1003");
     expect((await q("sort=rating"))[0].id).toBe("1004");
     expect((await q(""))[0].id).toBe("1003"); // most popular first
+  });
+
+  it("search by language, with the number that matched in all beside the page", async () => {
+    const search = async (qs: string) => {
+      const res = await t.app.request(`/api/movies/search?${qs}`);
+      return { films: (await res.json()) as unknown[], total: Number(res.headers.get("x-total-count")) };
+    };
+    const all = await search("");
+    expect(all.total).toBe(all.films.length);
+    const hindi = await search("language=hi");
+    expect(hindi.films.length).toBeGreaterThan(0);
+    expect(hindi.films.length).toBeLessThan(all.films.length);
+    expect(hindi.total).toBe(hindi.films.length);
+    expect((await search("language=xx")).films).toEqual([]);
   });
 
   it("search on my services uses the region", async () => {

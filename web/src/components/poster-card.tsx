@@ -6,7 +6,7 @@ import type { Film } from "@/lib/types";
 import { flyFrom, preloadFilm } from "@/lib/fly";
 import { useFilmOpener } from "./film-provider";
 
-export function PosterCard({ film, width = 176, note }: { film: Film; width?: number; note?: string }) {
+export function PosterCard({ film, width = 176, note, className = "" }: { film: Film; width?: number | "100%"; note?: string; className?: string }) {
   const reduce = useReducedMotion();
   const { open } = useFilmOpener();
   return (
@@ -17,7 +17,7 @@ export function PosterCard({ film, width = 176, note }: { film: Film; width?: nu
       onFocus={() => preloadFilm(film)}
       whileHover={reduce ? undefined : { y: -4 }}
       transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-      className="group shrink-0 text-left"
+      className={`group min-w-0 shrink-0 text-left ${className}`}
       style={{ width }}
       aria-label={`${film.title}${film.year ? `, ${film.year}` : ""}`}
     >
@@ -27,7 +27,7 @@ export function PosterCard({ film, width = 176, note }: { film: Film; width?: nu
             src={film.poster}
             alt=""
             fill
-            sizes={`${width}px`}
+            sizes={typeof width === "number" ? `${width}px` : "(min-width: 768px) 17vw, 50vw"}
             ref={(img) => {
               if (img?.complete) img.dataset.loaded = "1"; // already there before the page woke up, so onLoad will not fire
             }}

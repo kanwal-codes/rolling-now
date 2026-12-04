@@ -10,6 +10,7 @@ import { REGIONS } from "@/lib/types";
 import { buildProfile, headline } from "@/lib/taste";
 import { Avatar } from "./profile-menu";
 import { PosterCard } from "./poster-card";
+import { OwnShelf, OwnSocial } from "./own-social";
 
 const btn = "rounded-full px-6 py-3 text-[15px] ring-1 ring-white/20 text-white/85 transition-colors hover:bg-white/10";
 
@@ -26,8 +27,26 @@ export function ProfileView() {
   const recent = entries.filter((e) => e.watched).slice(0, 8);
   const country = REGIONS.find((r) => r.code === region)?.name ?? region;
 
+  const recentlyWatched = (
+    <section className="mt-24">
+      <div className="flex items-baseline justify-between">
+        <h2 className="text-3xl font-light tracking-tight">Recently watched</h2>
+        <Link href="/library" className="text-[15px] text-white/60 underline decoration-white/25 underline-offset-4 hover:text-white">Open library</Link>
+      </div>
+      {recent.length === 0 ? (
+        <p className="mt-8 max-w-[44ch] text-lg font-light text-white/55">Mark a film as watched and it will show up here with your verdict.</p>
+      ) : (
+        <div className="no-scrollbar -mx-2 mt-8 flex gap-5 overflow-x-auto px-2 pb-4 pt-2">
+          {recent.map((e) => (
+            <PosterCard key={e.film.id} film={e.film} note={ratingLabel(e) ?? undefined} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+
   return (
-    <main className="mx-auto min-h-[100dvh] max-w-[1280px] px-10 pb-32 pt-40 lg:px-16">
+    <main className="mx-auto min-h-[100dvh] max-w-[1280px] px-4 md:px-10 pb-32 pt-40 lg:px-16">
       <div className="flex flex-wrap items-center gap-8">
         <Avatar name={name} size={112} />
         <div>
@@ -38,7 +57,7 @@ export function ProfileView() {
             {services.length ? `, on ${services.length} ${services.length === 1 ? "service" : "services"}` : ""}
           </p>
         </div>
-        <div className="ml-auto flex gap-3">
+        <div className="ml-auto flex flex-wrap gap-3">
           <Link href="/settings" className={btn}>Edit profile</Link>
           <Link href="/preferences" className={btn}>Preferences</Link>
           <Link href="/taste" className={btn}>Taste profile</Link>
@@ -49,6 +68,8 @@ export function ProfileView() {
           )}
         </div>
       </div>
+
+      {account.signedIn && <OwnSocial />}
 
       {account.enabled && account.loaded && !account.signedIn && (
         <div className="mt-12 flex flex-wrap items-center justify-between gap-6 rounded-3xl bg-white/[0.05] p-8 ring-1 ring-white/10">
@@ -84,21 +105,7 @@ export function ProfileView() {
         ))}
       </dl>
 
-      <section className="mt-24">
-        <div className="flex items-baseline justify-between">
-          <h2 className="text-3xl font-light tracking-tight">Recently watched</h2>
-          <Link href="/library" className="text-[15px] text-white/60 underline decoration-white/25 underline-offset-4 hover:text-white">Open library</Link>
-        </div>
-        {recent.length === 0 ? (
-          <p className="mt-8 max-w-[44ch] text-lg font-light text-white/55">Mark a film as watched and it will show up here with your verdict.</p>
-        ) : (
-          <div className="no-scrollbar -mx-2 mt-8 flex gap-5 overflow-x-auto px-2 pb-4 pt-2">
-            {recent.map((e) => (
-              <PosterCard key={e.film.id} film={e.film} note={ratingLabel(e) ?? undefined} />
-            ))}
-          </div>
-        )}
-      </section>
+      {account.signedIn ? <OwnShelf fallback={recentlyWatched} /> : recentlyWatched}
     </main>
   );
 }

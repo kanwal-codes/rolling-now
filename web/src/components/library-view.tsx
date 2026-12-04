@@ -131,8 +131,8 @@ function WatchedHistory({ entries }: { entries: Entry[] }) {
   );
 }
 
-export function LibraryView() {
-  const [tab, setTab] = useState<Tab>("watchlist");
+export function LibraryView({ start = "watchlist" }: { start?: Tab }) {
+  const [tab, setTab] = useState<Tab>(start);
   const reduce = useReducedMotion();
   const lib = useLibrary();
   const entries = useMemo(() => Object.values(lib).sort((a, b) => b.at - a.at), [lib]);
@@ -150,7 +150,7 @@ export function LibraryView() {
   // The library is kept in an account; without one there is nothing to keep, so offer the way in instead of empty tabs.
   if (account.enabled && account.loaded && !account.signedIn) {
     return (
-      <main className="mx-auto min-h-[100dvh] max-w-[1600px] px-10 pb-32 pt-40 lg:px-16">
+      <main className="mx-auto min-h-[100dvh] max-w-[1600px] px-4 md:px-10 pb-32 pt-40 lg:px-16">
         <h1 className="text-6xl font-extralight tracking-tight">Library</h1>
         <div className="max-w-[48ch] py-16">
           <p className="text-4xl font-extralight leading-tight tracking-tight text-white/80">Sign in to keep your library.</p>
@@ -169,7 +169,7 @@ export function LibraryView() {
   }
 
   return (
-    <main className="mx-auto min-h-[100dvh] max-w-[1600px] px-10 pb-32 pt-40 lg:px-16">
+    <main className="mx-auto min-h-[100dvh] max-w-[1600px] px-4 md:px-10 pb-32 pt-40 lg:px-16">
       <h1 className="text-6xl font-extralight tracking-tight">Library</h1>
 
       <LayoutGroup id="library-tabs">

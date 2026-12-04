@@ -1,9 +1,9 @@
 "use client";
 
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 
 /**
- * Lifts its children into place once, the first time it scrolls into view. Children marked className="reveal-item" arrive one after another;
+ * Lifts its children into place once, the first time it scrolls into view. The part marked className="reveal-item" is what moves;
  * the styles live in globals.css. Only sections that start below the fold are hidden, so nothing that is already visible ever waits on a script.
  */
 export function Reveal({ children, className, as: Tag = "div", id }: { children: ReactNode; className?: string; as?: "div" | "section"; id?: string }) {
@@ -29,6 +29,3 @@ export function Reveal({ children, className, as: Tag = "div", id }: { children:
     </Tag>
   );
 }
-
-/** Position of an item in a staggered row. Capped so a long row does not make the last items wait. */
-export const stagger = (i: number): CSSProperties => ({ ["--i" as string]: Math.min(i, 9) });

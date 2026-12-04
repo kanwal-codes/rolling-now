@@ -6,7 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { EASE } from "@/lib/motion";
 
 /** A centred question over a blurred, dimmed page. Used before anything that cannot be undone. */
-export function ConfirmDialog({ open, title, body, confirm, onConfirm, onCancel }: { open: boolean; title: string; body: string; confirm: string; onConfirm: () => void; onCancel: () => void }) {
+export function ConfirmDialog({ open, title, body, confirm, cancel = "Keep", danger, onConfirm, onCancel }: { open: boolean; title: string; body: string; confirm: string; cancel?: string; danger?: boolean; onConfirm: () => void; onCancel: () => void }) {
   const reduce = useReducedMotion();
   const id = useId();
   const client = useSyncExternalStore(() => () => {}, () => true, () => false); // portals need document, which the server does not have
@@ -44,9 +44,9 @@ export function ConfirmDialog({ open, title, body, confirm, onConfirm, onCancel 
             <p className="mt-3 text-[15px] font-light leading-relaxed text-white/60">{body}</p>
             <div className="mt-8 flex justify-end gap-3">
               <button type="button" autoFocus onClick={onCancel} className="rounded-full px-6 py-2.5 text-[15px] text-white/85 ring-1 ring-white/20 hover:bg-white/10">
-                Keep
+                {cancel}
               </button>
-              <button type="button" onClick={onConfirm} className="rounded-full bg-white px-6 py-2.5 text-[15px] font-medium text-black">
+              <button type="button" onClick={onConfirm} className={`rounded-full px-6 py-2.5 text-[15px] font-medium text-black ${danger ? "bg-danger" : "bg-white"}`}>
                 {confirm}
               </button>
             </div>

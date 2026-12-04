@@ -2,24 +2,63 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useSyncExternalStore, type ReactNode } from "react";
-import { motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from "motion/react";
+import { type ReactNode } from "react";
+import { motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform, type MotionValue } from "motion/react";
 import { ArrowLeft, Play, ShareNetwork } from "@phosphor-icons/react";
 import { MOODS, REGIONS, type Film, type FilmDetail, type Provider } from "@/lib/types";
 import { useLibrary } from "@/lib/library";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSettings } from "@/lib/settings";
+import { useWide } from "@/lib/use-wide";
 import { PosterCard } from "./poster-card";
 import { useFilmOpener } from "./film-provider";
 import { SaveMenu } from "./save-menu";
 import { ShowtimesLink } from "./showtimes-link";
 import { YourTake } from "./your-take";
+import { FilmFriends, KeepPrivate } from "./film-friends";
+import { FinishSheet, WatchingButton, WatchingNote } from "./watching";
+import { tile } from "./controls";
 import { ProviderLogo } from "./provider-tile";
 import { share } from "@/lib/share";
 import { TrailerDialog } from "./trailer-dialog";
 import { CastSheet, FullCastButton, PersonRow, STARRING } from "./cast-sheet";
+import { AwardsLine } from "./awards";
 
 const ease = [0.16, 1, 0.3, 1] as const;
+
+// Behind the words on a film's hero, the picture melts into a soft, deeper blur of its own colours, so white text reads even on a white picture
+// and nothing turns flat grey. Every fade follows an eased curve down to nothing, so no edge shows. 12 12 15 is the ground colour.
+const FROM_LEFT = "linear-gradient(to right, rgb(12 12 15 / .64) 0%, rgb(12 12 15 / .48) 16%, rgb(12 12 15 / .3) 32%, rgb(12 12 15 / .14) 48%, rgb(12 12 15 / .045) 63%, transparent 76%)";
+const FROM_BOTTOM = "linear-gradient(to top, rgb(12 12 15 / .96) 0%, rgb(12 12 15 / .74) 10%, rgb(12 12 15 / .47) 22%, rgb(12 12 15 / .26) 34%, rgb(12 12 15 / .12) 46%, rgb(12 12 15 / .035) 58%, transparent 68%)";
+// On a narrow screen the title, tagline and two rows of buttons reach much higher up, so the shade does too.
+const FROM_BOTTOM_TALL = "linear-gradient(to top, rgb(12 12 15 / .96) 0%, rgb(12 12 15 / .82) 15%, rgb(12 12 15 / .62) 30%, rgb(12 12 15 / .42) 43%, rgb(12 12 15 / .23) 54%, rgb(12 12 15 / .09) 65%, rgb(12 12 15 / .025) 74%, transparent 82%)";
+const ALONG_BOTTOM_TALL = "linear-gradient(to top, #000 0%, rgb(0 0 0 / .86) 18%, rgb(0 0 0 / .62) 32%, rgb(0 0 0 / .38) 44%, rgb(0 0 0 / .18) 55%, rgb(0 0 0 / .05) 65%, transparent 74%)";
+const pool = (size: string, at: string) => `radial-gradient(${size} at ${at}, #000 0%, rgb(0 0 0 / .95) 26%, rgb(0 0 0 / .78) 43%, rgb(0 0 0 / .52) 59%, rgb(0 0 0 / .27) 74%, rgb(0 0 0 / .09) 87%, transparent 100%)`;
+const column = "max(0px, (100% - 1280px) / 2)"; // the empty space beside the 1280px column the words sit in
+// Where the blur gathers on the first screen: low along the bottom, and behind the score, credits and services. The picture stays sharp everywhere else.
+const ALONG_BOTTOM = "linear-gradient(to top, #000 0%, rgb(0 0 0 / .84) 9%, rgb(0 0 0 / .56) 18%, rgb(0 0 0 / .3) 27%, rgb(0 0 0 / .12) 36%, rgb(0 0 0 / .03) 44%, transparent 50%)";
+const AROUND_WORDS = `${ALONG_BOTTOM}, ${pool("540px 460px", `calc(100% - ${column} - 220px) calc(100% - 220px)`)}`; // wide screens only: narrow ones have no right-hand column
+// And on the second screen: down both sides, under the story and the cast, leaving the middle of the picture sharp.
+const BESIDE = [
+  "linear-gradient(to right, #000 0%, #000 24%, rgb(0 0 0 / .82) 34%, rgb(0 0 0 / .48) 43%, rgb(0 0 0 / .18) 50%, rgb(0 0 0 / .04) 55%, transparent 59%)",
+  "linear-gradient(to left, #000 0%, #000 18%, rgb(0 0 0 / .8) 28%, rgb(0 0 0 / .46) 36%, rgb(0 0 0 / .17) 43%, rgb(0 0 0 / .04) 48%, transparent 52%)",
+].join(", ");
+// The shade from the left eases off towards the top, where there are no words, so the top of the picture stays bright.
+const EASE_UP = "linear-gradient(to top, #000 35%, rgb(0 0 0 / .86) 58%, rgb(0 0 0 / .68) 80%, rgb(0 0 0 / .58) 100%)";
+// A faint glow of shadow around the words themselves, which lets the shade behind them stay light.
+const lifted = "[text-shadow:0_1px_2px_rgb(0_0_0/0.35),0_0_28px_rgb(0_0_0/0.45)]";
+
+/** A blurred, deepened copy of the hero picture, showing only where the mask lets it. It zooms with the sharp one beneath, and waits `delay` seconds so it never shows ahead of a picture still flying in. */
+function Dusk({ src, mask, zoom, delay = 0 }: { src: string; mask: string; zoom: MotionValue<number>; delay?: number }) {
+  return (
+    <motion.div aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8, ease, delay }} className="film-chrome pointer-events-none absolute inset-0 overflow-hidden" style={{ maskImage: mask, WebkitMaskImage: mask }}>
+      <motion.div className="absolute inset-0" style={{ scale: zoom }}>
+        {/* the same small file as the ambient layer, so it costs no extra download; scaled up a touch so the blur has no pale rim */}
+        <Image src={src} alt="" fill loading="eager" sizes="25vw" className="scale-[1.07] object-cover object-top [filter:blur(11px)_saturate(1.4)_brightness(0.48)]" />
+      </motion.div>
+    </motion.div>
+  );
+}
 
 const round =
   "grid size-12 place-items-center rounded-full bg-white/10 text-white ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-white/20";
@@ -27,7 +66,7 @@ const round =
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
-      <h2 className="mb-6 text-3xl font-light tracking-tight">{title}</h2>
+      <h2 className="mb-4 text-[22px] font-light leading-7 tracking-tight lg:text-[28px] lg:leading-[34px]">{title}</h2>
       {children}
     </section>
   );
@@ -50,7 +89,7 @@ function WhereToWatch({ detail }: { detail: FilmDetail }) {
   return (
     <Section title="Where to watch">
       {detail.inTheatres?.includes(region) && (
-        <div className="mb-8 grid grid-cols-[72px_1fr] items-center gap-4">
+        <div className="mb-4 grid grid-cols-[56px_1fr] items-center gap-3">
           <h3 className="text-sm font-light text-white/50">Cinema</h3>
           <p className="text-[15px] text-white/90">
             In theatres now in {regionName}. <ShowtimesLink title={detail.title} className="ml-2">Showtimes near me</ShowtimesLink>
@@ -58,25 +97,25 @@ function WhereToWatch({ detail }: { detail: FilmDetail }) {
         </div>
       )}
       {groups.length === 0 ? (
-        <p className="max-w-[48ch] text-lg font-light text-white/60">Not available to stream, rent or buy in {regionName} right now.</p>
+        <p className="max-w-[48ch] text-[15px] font-light text-white/60">Not available to stream, rent or buy in {regionName} right now.</p>
       ) : (
         <>
           {services.length > 0 && (
-            <p className="mb-8 text-xl font-light text-white/90">
+            <p className="mb-4 text-[17px] font-light text-white/90">
               {mine.length ? `On ${[...new Set(mine.map((p) => p.name))].join(" and ")}, in your services.` : "Not on any of your services."}
             </p>
           )}
-          <div className="flex flex-col gap-7">
+          <div className="flex flex-col gap-3">
             {groups.map((g) => (
-              <div key={g.label} className="grid grid-cols-[72px_1fr] items-start gap-4">
-                <h3 className="pt-3 text-sm font-light text-white/50">{g.label}</h3>
-                <ul className="flex flex-wrap gap-3">
+              <div key={g.label} className="grid items-start gap-2 sm:grid-cols-[56px_1fr] sm:gap-3">
+                <h3 className="text-[13px] font-light text-white/55 sm:pt-4">{g.label}</h3>
+                <ul className="flex flex-wrap gap-2">
                   {g.list.map((p) => (
                     <li
                       key={p.id}
-                      className={`flex items-center gap-3 rounded-2xl py-2 pl-2 pr-5 ring-1 ${services.includes(p.id) ? "bg-white/[0.12] ring-white/50" : "bg-white/[0.04] ring-white/10"}`}
+                      className={`flex h-[52px] items-center gap-2.5 rounded-full pl-2 pr-[18px] ring-1 ${services.includes(p.id) ? "bg-white/[0.12] ring-white/50" : "bg-white/[0.04] ring-white/10"}`}
                     >
-                      <ProviderLogo p={p} size={40} />
+                      <ProviderLogo p={p} size={36} />
                       <span className="text-[15px] text-white/90">{p.name}</span>
                     </li>
                   ))}
@@ -86,7 +125,7 @@ function WhereToWatch({ detail }: { detail: FilmDetail }) {
           </div>
         </>
       )}
-      <p className="mt-8 text-sm font-light text-white/45">
+      <p className="mt-3 text-[13px] font-light text-white/55">
         {regionName}.{" "}
         <Link href="/services" className="underline decoration-white/25 underline-offset-4 hover:text-white">
           Change country or services
@@ -151,13 +190,6 @@ function Feel({ detail }: { detail: FilmDetail }) {
 }
 
 
-const subscribeWide = (cb: () => void) => {
-  const mq = window.matchMedia("(min-width: 1024px)");
-  mq.addEventListener("change", cb);
-  return () => mq.removeEventListener("change", cb);
-};
-const useWide = () => useSyncExternalStore(subscribeWide, () => window.matchMedia("(min-width: 1024px)").matches, () => false);
-
 function scrollParent(el: HTMLElement | null): HTMLElement | null {
   for (let p = el?.parentElement ?? null; p; p = p.parentElement) {
     const o = getComputedStyle(p).overflowY;
@@ -179,11 +211,11 @@ function WatchLine({ detail }: { detail: FilmDetail }) {
     <div className="mt-8">
       {inCinemas && (
         <div className="mb-6">
-          <p className="text-sm font-light text-white/50">In theatres now</p>
+          <p className="text-sm font-light text-white/70">In theatres now</p>
           <ShowtimesLink title={detail.title} className="mt-2 !text-white">Showtimes near me</ShowtimesLink>
         </div>
       )}
-      <p className="text-sm font-light text-white/50">{mine.length ? "On your services" : streaming.length ? `Streaming in ${country}` : `In ${country}`}</p>
+      <p className="text-sm font-light text-white/70">{mine.length ? "On your services" : streaming.length ? `Streaming in ${country}` : `In ${country}`}</p>
       {shown.length > 0 ? (
         <ul className="mt-3 flex flex-wrap gap-2">
           {shown.map((p) => (
@@ -214,7 +246,7 @@ function MoreScene({ film, detail, onCast }: { film: Film; detail: FilmDetail; o
         v.suspense ? LEVELS.suspense[v.suspense] : null,
       ].filter(Boolean)
     : [];
-  const kicker = "mb-5 text-sm font-normal text-white/60";
+  const kicker = "mb-5 text-sm font-normal text-white/75";
   return (
     <div className="flex w-full items-center justify-between gap-16">
       <div className="max-w-[560px]">
@@ -236,7 +268,7 @@ function MoreScene({ film, detail, onCast }: { film: Film; detail: FilmDetail; o
           </div>
         )}
         {facts.length > 0 && <p className="mt-5 text-sm font-light text-white/65">{facts.join(" · ")}</p>}
-        <p className="mt-4 text-xs font-light text-white/45">{v ? "Tags are written by AI from the film's description and can be wrong." : "Mood tags are a best guess for now."}</p>
+        <p className="mt-4 text-xs font-light text-white/65">{v ? "Tags are written by AI from the film's description and can be wrong." : "Mood tags are a best guess for now."}</p>
       </div>
       {detail.cast.length > 0 && (
         <div className="w-[380px] shrink-0">
@@ -354,6 +386,8 @@ export function FilmView({
   }, [staged]);
 
   const runtime = detail?.runtime ?? film.runtime;
+  const timed = { ...film, runtime: runtime ?? undefined }; // "watching now" lasts the film's length
+  const shareFilm = () => share(`${location.origin}/film/${film.id}`, film.title, film.thumb ?? film.poster);
   const meta = [film.year || null, runtime ? `${runtime} min` : null, detail?.certification, detail?.genres.slice(0, 3).join(", ")]
     .filter(Boolean)
     .join(" · ");
@@ -385,7 +419,7 @@ export function FilmView({
         onClick={onBack}
         aria-label="Back"
         title="Back"
-        className="film-chrome fixed left-10 top-6 z-30 grid size-12 place-items-center rounded-full bg-black/40 text-white ring-1 ring-white/10 backdrop-blur-xl transition-colors hover:bg-black/60"
+        className="film-chrome fixed left-10 top-6 z-30 grid size-12 place-items-center rounded-full bg-black/55 text-white ring-1 ring-white/10 backdrop-blur-xl transition-colors hover:bg-black/70"
       >
         <ArrowLeft size={20} />
       </button>
@@ -405,22 +439,25 @@ export function FilmView({
           </motion.div>
         </motion.div>
 
-        <div className="film-chrome absolute inset-0 bg-gradient-to-r from-ground/85 via-ground/25 to-transparent" />
+        {heroSrc && <Dusk src={heroSrc} mask={wide ? AROUND_WORDS : ALONG_BOTTOM_TALL} zoom={zoom} delay={0.15 + lead} />}
+        <div aria-hidden="true" className="film-chrome absolute inset-0" style={{ backgroundImage: FROM_LEFT, maskImage: EASE_UP, WebkitMaskImage: EASE_UP }} />
         {/* While scenes play, the picture stays sharp in the middle and the sides blur and darken so text is readable on any film. */}
         <motion.div aria-hidden="true" style={{ opacity: staged ? scrimOpacity : 0 }} className="film-chrome pointer-events-none absolute inset-0">
-          <div className="absolute inset-y-0 left-0 w-[56%] bg-ground/60 [mask-image:linear-gradient(to_right,black_45%,transparent)]" />
-          <div className="absolute inset-y-0 right-0 w-[36%] bg-ground/60 [mask-image:linear-gradient(to_left,black_35%,transparent)]" />
+          {heroSrc && staged && <Dusk src={heroSrc} mask={BESIDE} zoom={zoom} />}
+          <div className="absolute inset-y-0 left-0 w-[56%] bg-ground/45 [mask-image:linear-gradient(to_right,black_40%,rgb(0_0_0/0.7)_62%,rgb(0_0_0/0.28)_82%,transparent)]" />
+          <div className="absolute inset-y-0 right-0 w-[46%] bg-ground/45 [mask-image:linear-gradient(to_left,black_42%,rgb(0_0_0/0.7)_63%,rgb(0_0_0/0.28)_83%,transparent)]" />
         </motion.div>
-        {/* Progressive blur: the sharp image dissolves into its own blur at the bottom. */}
-        <div className="film-chrome absolute inset-x-0 bottom-0 h-[45%] bg-gradient-to-t from-ground/90 via-ground/40 to-transparent" />
+        {/* two layers chosen by CSS, not by the width read in the browser, so a wide screen never flashes the phone's shade first */}
+        <div aria-hidden="true" className="film-chrome absolute inset-0 lg:hidden" style={{ backgroundImage: FROM_BOTTOM_TALL }} />
+        <div aria-hidden="true" className="film-chrome absolute inset-0 hidden lg:block" style={{ backgroundImage: FROM_BOTTOM }} />
 
         <motion.div
           style={staged ? { opacity: firstOpacity, y: firstY } : undefined}
           inert={staged && scene > 0}
-          className="film-chrome absolute inset-x-0 bottom-0 mx-auto flex max-w-[1280px] items-end justify-between gap-16 px-10 pb-16 lg:px-16"
+          className="film-chrome absolute inset-x-0 bottom-0 mx-auto flex max-w-[1280px] items-end justify-between gap-16 px-4 md:px-10 pb-16 lg:px-16"
         >
           <div>
-          <motion.div {...reveal(0.35)}>
+          <motion.div {...reveal(0.35)} className={lifted}>
             {detail?.logo ?? film.logo ? (
               <Image
                 src={(detail?.logo ?? film.logo)!}
@@ -428,7 +465,7 @@ export function FilmView({
                 width={560}
                 height={220}
                 priority
-                className="h-auto max-h-36 w-auto max-w-[480px] object-contain object-left"
+                className="h-auto max-h-36 w-auto max-w-[480px] object-contain object-left drop-shadow-[0_6px_28px_rgb(0_0_0/0.45)]"
               />
             ) : (
               <h1 className="max-w-[16ch] text-balance text-6xl font-extralight leading-[1.02] tracking-tight lg:text-8xl">
@@ -439,8 +476,29 @@ export function FilmView({
             {(detail?.tagline ?? film.tagline) && (
               <p className="mt-5 max-w-[42ch] text-xl font-light leading-relaxed text-white/90">{detail?.tagline ?? film.tagline}</p>
             )}
+            {detail?.awards && <AwardsLine film={film.title} awards={detail.awards} />}
           </motion.div>
-          <motion.div {...reveal(0.5)} className="relative mt-9 flex flex-wrap items-center gap-3">
+          {/* Phones: keep it or watch its trailer on one row, then what you did with it as tiles. */}
+          <motion.div {...reveal(0.5)} className="relative mt-6 flex flex-col gap-2 lg:hidden">
+            <div className="flex items-center gap-2">
+              <SaveMenu film={film} meta={taste} variant="button" wide />
+              {detail?.trailer && (
+                <button type="button" aria-label="Play the trailer" title="Trailer" onClick={() => setTrailerOpen(true)} className={`${round} !size-[52px] shrink-0`}>
+                  <Play size={18} weight="fill" />
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              <WatchingButton film={timed} entry={entry} meta={taste} tiles />
+              <YourTake film={film} entry={entry} meta={taste} tiles />
+              <button type="button" onClick={shareFilm} className={tile(false)}>
+                <ShareNetwork size={20} />
+                <span>Share</span>
+              </button>
+            </div>
+            <WatchingNote entry={entry} />
+          </motion.div>
+          <motion.div {...reveal(0.5)} className="relative mt-9 hidden flex-wrap items-center gap-2 lg:flex">
             <SaveMenu film={film} meta={taste} variant="button" />
             {detail?.trailer && (
               <button type="button" onClick={() => setTrailerOpen(true)} className="flex h-12 items-center gap-2 whitespace-nowrap rounded-full bg-white/10 px-6 text-[15px] text-white ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-white/20">
@@ -448,41 +506,54 @@ export function FilmView({
                 Trailer
               </button>
             )}
-            <button type="button" aria-label="Share this film" title="Share this film" onClick={() => share(`${location.origin}/film/${film.id}`, film.title, film.thumb ?? film.poster)} className={round}>
+            <button type="button" aria-label="Share this film" title="Share this film" onClick={shareFilm} className={round}>
               <ShareNetwork size={20} />
             </button>
             {/* What you did with the film, apart from what to do with it. */}
-            <span aria-hidden="true" className="mx-1 hidden h-8 w-px bg-white/20 sm:block" />
-            <YourTake film={film} entry={entry} meta={taste} />
+            <span aria-hidden="true" className="hidden h-8 w-px bg-white/20 xl:block" />
+            {/* moves to the next line as one group where the screen is too narrow for a single row */}
+            <div className="flex items-center gap-2">
+              <WatchingButton film={timed} entry={entry} meta={taste} />
+              <YourTake film={film} entry={entry} meta={taste} />
+            </div>
+            <div className="basis-full empty:hidden">
+              <WatchingNote entry={entry} className="w-fit" />
+            </div>
           </motion.div>
           </div>
 
           {detail && (
-            <motion.div {...reveal(0.65)} className="hidden w-[340px] shrink-0 lg:block">
+            <motion.div {...reveal(0.65)} className={`hidden w-[340px] shrink-0 lg:block ${lifted}`}>
               {detail.score ? (
                 <div className="mb-6">
                   <p className="text-6xl font-extralight tabular-nums">
                     {detail.score}
-                    <span className="text-xl text-white/50">/10</span>
+                    <span className="text-xl text-white/70">/10</span>
                   </p>
-                  <p className="mt-1 text-sm font-light text-white/60">TMDB, {detail.votes?.toLocaleString("en-CA")} votes</p>
+                  <p className="mt-1 text-sm font-light text-white/75">TMDB, {detail.votes?.toLocaleString("en-CA")} votes</p>
                 </div>
               ) : null}
               <dl className="grid grid-cols-[92px_1fr] gap-x-4 gap-y-3 text-[15px]">
                 {detail.directors.length > 0 && (
                   <>
-                    <dt className="font-light text-white/50">Directed by</dt>
+                    <dt className="font-light text-white/70">Directed by</dt>
                     <dd className="text-white/90">{detail.directors.map((d, i) => (<span key={d.id}>{i > 0 && ", "}<PersonLink id={d.id} name={d.name} go={go} /></span>))}</dd>
                   </>
                 )}
                 {detail.cast.length > 0 && (
                   <>
-                    <dt className="font-light text-white/50">Starring</dt>
+                    <dt className="font-light text-white/70">Starring</dt>
                     <dd className="text-white/90">{detail.cast.slice(0, 3).map((c, i) => (<span key={c.id}>{i > 0 && ", "}<PersonLink id={c.id} name={c.name} go={go} /></span>))}</dd>
                   </>
                 )}
               </dl>
               <WatchLine detail={detail} />
+              {wide && (
+                <div className="mt-6 flex flex-col gap-4">
+                  <FilmFriends film={film} limit={3} />
+                  <KeepPrivate film={film} entry={entry} meta={taste} />
+                </div>
+              )}
             </motion.div>
           )}
         </motion.div>
@@ -498,14 +569,16 @@ export function FilmView({
       </div>
 
       {/* With the pinned hero, everything about the film is on its two screens, so the rest of the page is just recommendations. */}
-      <div className="film-chrome relative z-10 mx-auto max-w-[1280px] snap-start px-10 pb-32 pt-12 lg:flex lg:min-h-[100dvh] lg:flex-col lg:justify-center lg:px-16 lg:py-24">
+      <div className="film-chrome relative z-10 mx-auto max-w-[1280px] snap-start px-4 md:px-10 pb-32 pt-6 lg:flex lg:min-h-[100dvh] lg:flex-col lg:justify-center lg:px-16 lg:py-24">
         <div className="grid gap-20 lg:hidden">
-          <div className="flex flex-col gap-24">
-            <Section title="Story">
-              <p className="max-w-[62ch] text-xl font-light leading-[1.7] text-white/85">{film.overview}</p>
-            </Section>
-
+          <div className="flex flex-col gap-10">
             {detail && <WhereToWatch detail={detail} />}
+            {!wide && <FilmFriends film={film} />}
+            {!wide && <KeepPrivate film={film} entry={entry} meta={taste} />}
+
+            <Section title="Story">
+              <p className="max-w-[62ch] text-[17px] font-light leading-7 text-white/85">{film.overview}</p>
+            </Section>
 
             <Section title="Cast">
               {detail ? (
@@ -594,6 +667,7 @@ export function FilmView({
           {isSample ? "Sample data from public-domain films." : "Movie data from TMDB. This product is not endorsed or certified by TMDB."}
         </p>
       </div>
+      <FinishSheet key={film.id} entry={entry} />
       {trailerOpen && detail?.trailer && <TrailerDialog videoKey={detail.trailer} title={film.title} onClose={() => setTrailerOpen(false)} />}
       {detail && <CastSheet open={castOpen} detail={detail} go={go} onClose={() => setCastOpen(false)} />}
     </div>

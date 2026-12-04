@@ -28,7 +28,7 @@ export function BackToTop() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={reduce ? { opacity: 0 } : { opacity: 0, y: 20, scale: 0.8 }}
           transition={SPRING}
-          className="fixed bottom-6 right-6 z-50 grid size-12 place-items-center rounded-full bg-black/40 text-white ring-1 ring-white/15 backdrop-blur-xl hover:bg-white hover:text-black md:right-10"
+          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-50 md:bottom-6 grid size-12 place-items-center rounded-full bg-black/40 text-white ring-1 ring-white/15 backdrop-blur-xl hover:bg-white hover:text-black md:right-10"
         >
           <ArrowUp size={20} weight="bold" />
         </motion.button>

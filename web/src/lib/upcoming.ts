@@ -29,11 +29,11 @@ async function tm(path: string, params: Record<string, string>): Promise<Film[]>
 
 const day = (offset: number) => new Date(Date.now() + offset * 864e5).toISOString().slice(0, 10);
 
-// New and upcoming films for a region. `providers` are the viewer's service ids (may be empty).
-export async function getNew(region: string, providers: number[]): Promise<NewFilms> {
+// New and upcoming films for a region. `providers` are the viewer's service ids (may be empty). `popular` orders coming and newly streaming films by popularity instead of date.
+export async function getNew(region: string, providers: number[], popular = false): Promise<NewFilms> {
   "use cache";
   cacheLife("hours");
-  const fromApi = await api<NewFilms>(`/api/new?region=${encodeURIComponent(region)}&providers=${encodeURIComponent(providers.join("|"))}`);
+  const fromApi = await api<NewFilms>(`/api/new?region=${encodeURIComponent(region)}&providers=${encodeURIComponent(providers.join("|"))}${popular ? "&order=popular" : ""}`);
   if (fromApi && (fromApi.nowPlaying.length || fromApi.upcoming.length || fromApi.landed.length)) return fromApi;
 
   // The api did not answer (down, or no such record there): what follows is a stand-in, so it is kept for minutes, not hours, and the real thing takes over once the api is back.
@@ -51,7 +51,7 @@ export async function getNew(region: string, providers: number[]): Promise<NewFi
             with_watch_monetization_types: "flatrate|free|ads",
             "primary_release_date.gte": day(-150),
             "primary_release_date.lte": day(0),
-            sort_by: "primary_release_date.desc",
+            sort_by: popular ? "popularity.desc" : "primary_release_date.desc",
             "vote_count.gte": "20",
           })
         : Promise.resolve([]),
@@ -60,7 +60,7 @@ export async function getNew(region: string, providers: number[]): Promise<NewFi
     return {
       source: "tmdb",
       nowPlaying,
-      upcoming: upcoming.filter((f) => (f.date ?? "") > today).sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "")),
+      upcoming: upcoming.filter((f) => (f.date ?? "") > today).sort((a, b) => (popular ? 0 : (a.date ?? "").localeCompare(b.date ?? ""))),
       landed,
     };
   } catch {

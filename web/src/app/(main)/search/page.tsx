@@ -11,12 +11,13 @@ async function Body({ searchParams }: { searchParams: Promise<Record<string, str
     mood: one("mood") as SearchParams["mood"],
     runtime: one("runtime") as SearchParams["runtime"],
     decade: one("decade"),
+    language: one("language") as SearchParams["language"],
     sort: one("sort") as SearchParams["sort"],
     region: one("region"),
     providers: one("providers"),
   };
-  const [films, people] = await Promise.all([searchFilms(params), searchPeople(params.q ?? "")]);
-  return <SearchView params={params} films={films} people={people} />;
+  const [found, people] = await Promise.all([searchFilms(params), searchPeople(params.q ?? "")]);
+  return <SearchView params={params} films={found.films} total={found.total} people={people} />;
 }
 
 export const metadata = { title: "Search · Rolling Now" };

@@ -1,9 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Outfit } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { AccountProvider } from "@/lib/account";
 import { SyncProvider } from "@/components/sync-provider";
+import { Toaster } from "@/components/toaster";
 
 const outfit = Outfit({
   variable: "--font-outfit",
@@ -21,6 +22,9 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
 };
 
+// "cover" is what makes env(safe-area-inset-*) report the home-indicator space on phones.
+export const viewport: Viewport = { viewportFit: "cover" };
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${outfit.variable} antialiased`}>
@@ -28,6 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Providers>
           <AccountProvider>
             <SyncProvider>{children}</SyncProvider>
+            <Toaster />
           </AccountProvider>
         </Providers>
       </body>

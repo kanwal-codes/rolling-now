@@ -3,8 +3,11 @@
 @theme inline {
   --color-ground: #0c0c0f;
   --color-surface: #16161b;
+  --color-raised: #1f1f26;
   --color-ink: #f3f2ef;
   --color-muted: #a3a29e;
+  --color-amber: #ffb457; /* only for "watching now" */
+  --color-danger: #ff9d94; /* only for block and delete */
   --font-sans: var(--font-outfit), system-ui, sans-serif;
 }
 
@@ -64,11 +67,11 @@ body {
   scale: 0.96;
 }
 
-/* Rows and sections that start below the fold lift into place once as they scroll in (see reveal.tsx). Anything already on screen, or rendered before scripts run, is simply visible. */
+/* Sections that start below the fold lift into place once as they scroll in (see reveal.tsx). Anything already on screen, or rendered before scripts run, is simply visible. */
 .reveal-item {
   transition:
-    opacity 0.9s var(--ease-out) calc(var(--i, 0) * 55ms),
-    translate 0.9s var(--ease-out) calc(var(--i, 0) * 55ms);
+    opacity 0.4s var(--ease-out),
+    translate 0.4s var(--ease-out);
 }
 .reveal[data-pending] .reveal-item {
   opacity: 0;

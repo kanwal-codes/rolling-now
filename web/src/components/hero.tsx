@@ -1,166 +1,121 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Film } from "@/lib/types";
-import { useFilmOpener } from "./film-provider";
 import { useSettings } from "@/lib/settings";
-import { SaveMenu } from "./save-menu";
+import { useFilmOpener } from "./film-provider";
 
 const ease = [0.16, 1, 0.3, 1] as const;
+// Plain Search links, so tapping one costs no AI call.
+const finds = [
+  ["Something cozy", "/search?mood=cozy"],
+  ["Edge of your seat", "/search?mood=tense"],
+  ["Under 90 minutes", "/search?runtime=90"],
+  ["From the 90s", "/search?decade=1990"],
+];
+const chip = "flex min-h-11 shrink-0 items-center rounded-full bg-white/[0.06] px-5 text-[15px] text-white/85 ring-1 ring-white/10 backdrop-blur-md transition-colors hover:bg-white/[0.14] hover:text-white";
 
-export function Hero({ picks }: { picks: Film[] }) {
+/** The first screen: say what you feel like, over pictures of the films people are talking about. */
+export function Hero({ picks, surprise }: { picks: Film[]; surprise: Film[] }) {
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const [swapped, setSwapped] = useState(false); // the title only animates in when the featured film changes, never on first load
+  const [held, setHeld] = useState(false); // the pictures stop changing once someone picks one or starts typing
+  const [text, setText] = useState("");
   const reduce = useReducedMotion();
+  const router = useRouter();
   const { open, isOpen } = useFilmOpener();
-  const { noAutoplay } = useSettings();
-  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const film = picks[index];
+  const { noAutoplay, reduceMotion } = useSettings();
+  const film = picks[index] ?? picks[0];
 
   useEffect(() => {
-    if (paused || isOpen || reduce || noAutoplay || picks.length < 2) return;
+    if (held || isOpen || reduce || reduceMotion || noAutoplay || picks.length < 2) return;
     const t = setInterval(() => {
-      setSwapped(true);
-      setIndex((i) => (i + 1) % picks.length);
+      if (window.scrollY < window.innerHeight / 2) setIndex((i) => (i + 1) % picks.length);
     }, 9000);
     return () => clearInterval(t);
-  }, [paused, isOpen, reduce, noAutoplay, picks.length]);
-
-  const meta = [film.year || null, film.runtime ? `${film.runtime} min` : null].filter(Boolean).join(" · ");
-  const line = film.tagline || film.overview;
+  }, [held, isOpen, reduce, reduceMotion, noAutoplay, picks.length]);
 
   return (
-    <section
-      id="top"
-      className="relative flex min-h-[100dvh] flex-col justify-end overflow-hidden"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-    >
+    <section id="top" className="relative flex min-h-[max(540px,80svh)] flex-col items-center justify-center overflow-hidden px-4 pb-28 pt-20 text-center md:min-h-[max(580px,84svh)] md:px-10 md:pb-24 md:pt-28">
       <AnimatePresence initial={false}>
-        <motion.div
-          key={film.id}
-          className="absolute inset-0"
-          initial={{ opacity: 0, scale: reduce ? 1 : 1.04 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: reduce ? 0.2 : 1.1, ease }}
-        >
-          {film.backdrop && (
-            <Image src={film.backdrop} alt="" fill priority sizes="100vw" className="object-cover object-top" />
-          )}
-        </motion.div>
-      </AnimatePresence>
-
-      <div className="absolute inset-0 bg-gradient-to-r from-ground/90 via-ground/35 to-transparent" />
-      <div className="absolute inset-x-0 bottom-0 h-[70%] bg-gradient-to-t from-ground via-ground/75 to-transparent" />
-
-      <div className="relative z-10 mx-auto w-full max-w-[1600px] px-10 pb-10 pt-40 lg:px-16">
-        <div className="flex items-end justify-between gap-10">
-          <motion.div
-            key={film.id}
-            initial={reduce || !swapped ? false : { opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, ease, delay: 0.15 }}
-            className="max-w-[640px]"
-          >
-            {film.logo ? (
-              <Image
-                src={film.logo}
-                alt={film.title}
-                width={500}
-                height={200}
-                priority
-                className="h-auto max-h-32 w-auto max-w-[420px] object-contain object-left"
-              />
-            ) : (
-              <h1 className="text-balance text-6xl font-extralight leading-[1.05] tracking-tight lg:text-7xl">
-                {film.title}
-              </h1>
-            )}
-            <p className="mt-5 line-clamp-2 max-w-[560px] text-lg font-light leading-relaxed text-white/80">{line}</p>
-            <p className="mt-2 text-sm font-normal tabular-nums text-white/55">{meta}</p>
-            <div className="mt-7 flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => open(film)}
-                className="rounded-full bg-white px-7 py-3 text-[15px] font-medium text-black transition-transform active:scale-[0.98]"
-              >
-                Details
-              </button>
-              <SaveMenu film={film} />
-            </div>
+        {film?.backdrop && (
+          <motion.div key={film.id} className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduce ? 0.2 : 1, ease }}>
+            <Image src={film.backdrop} alt="" fill loading="eager" fetchPriority="high" sizes="100vw" className="object-cover object-top" />
           </motion.div>
+        )}
+      </AnimatePresence>
+      <div className="absolute inset-0 bg-gradient-to-b from-ground/65 via-ground/55 via-45% to-ground" />
 
-          <div className="mb-3 flex items-center gap-2" role="tablist" aria-label="Featured films">
-            {picks.map((p, i) => (
-              <button
-                key={p.id}
-                type="button"
-                role="tab"
-                aria-selected={i === index}
-                aria-label={p.title}
-                onClick={() => {
-                  setSwapped(true);
-                  setIndex(i);
-                }}
-                className={`h-1.5 rounded-full transition-all duration-500 ${
-                  i === index ? "w-7 bg-white" : "w-1.5 bg-white/40 hover:bg-white/70"
-                }`}
-              />
-            ))}
-          </div>
-        </div>
-
-        <div className="mt-14">
-          <h2 className="mb-4 text-sm font-normal text-white/60">Popular right now</h2>
-          <div className="no-scrollbar -mx-2 flex gap-4 overflow-x-auto px-2 pb-3 pt-1">
-            {picks.map((p, i) => (
-              <motion.button
-                key={p.id}
-                type="button"
-                onClick={() => open(p, "thumb")}
-                onMouseEnter={() => {
-                  if (hoverTimer.current) clearTimeout(hoverTimer.current);
-                  hoverTimer.current = setTimeout(() => {
-                    setSwapped(true);
-                    setIndex(i);
-                  }, 160);
-                }}
-                onMouseLeave={() => hoverTimer.current && clearTimeout(hoverTimer.current)}
-                onFocus={() => {
-                  setSwapped(true);
-                  setIndex(i);
-                }}
-                aria-label={`Open ${p.title}`}
-                aria-current={i === index}
-                className="group w-[300px] shrink-0 text-left"
-              >
-                <motion.div
-                  layoutId={`thumb-${p.id}`}
-                  style={{ borderRadius: 14 }}
-                  className={`relative aspect-video overflow-hidden bg-surface transition-[opacity,box-shadow] duration-300 ${
-                    i === index ? "ring-2 ring-white" : "opacity-75 ring-1 ring-white/10 group-hover:opacity-100"
-                  }`}
-                >
-                  {(p.thumb ?? p.backdrop) && (
-                    <Image
-                      src={(p.thumb ?? p.backdrop)!}
-                      alt=""
-                      fill
-                      sizes="300px"
-                      className="object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                  )}
-                </motion.div>
-                <p className="mt-2.5 truncate text-sm font-normal text-white/70">{p.title}</p>
-              </motion.button>
-            ))}
-          </div>
-        </div>
+      <h1 className="relative max-w-[14ch] text-balance text-[clamp(38px,5.4vw,76px)] font-extralight leading-[1.04] tracking-tight">What do you feel like watching?</h1>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const q = text.trim();
+          setText("");
+          router.push(q ? `/ask?q=${encodeURIComponent(q)}` : "/ask");
+        }}
+        className="relative mt-8 flex w-full max-w-[680px] items-center gap-2 rounded-full bg-black/40 p-2 ring-1 ring-white/15 backdrop-blur-xl transition-shadow focus-within:ring-2 focus-within:ring-white/80"
+      >
+        <label htmlFor="hero-ask" className="sr-only">
+          Describe what you want to watch
+        </label>
+        <input
+          id="hero-ask"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onFocus={() => setHeld(true)}
+          placeholder="A warm film after a long day"
+          autoComplete="off"
+          maxLength={400}
+          className="min-w-0 flex-1 bg-transparent px-3 text-base text-white outline-none placeholder:text-white/65 md:px-5 md:text-[17px]"
+        />
+        <button type="submit" className="min-h-12 shrink-0 rounded-full bg-white px-6 text-[15px] font-medium text-black transition-transform active:scale-[0.98] md:px-8">
+          Ask
+        </button>
+      </form>
+      <div className="no-scrollbar relative mt-3 flex w-full max-w-[840px] gap-2.5 overflow-x-auto p-1 md:flex-wrap md:justify-center">
+        {finds.map(([label, href]) => (
+          <Link key={href} href={href} className={chip}>
+            {label}
+          </Link>
+        ))}
+        {surprise.length > 0 && (
+          <button type="button" onClick={() => open(surprise[Math.floor(Math.random() * surprise.length)])} className={chip}>
+            Surprise me
+          </button>
+        )}
       </div>
+
+      {film && (
+        <div className="absolute inset-x-4 bottom-5 flex items-center justify-between gap-4 text-left md:inset-x-10 md:bottom-7 lg:inset-x-16">
+          <button type="button" onClick={() => open(film)} className="group min-h-11 min-w-0 text-left">
+            <span className="block truncate text-[15px] text-white/90 group-hover:underline group-hover:underline-offset-4">{film.title}</span>
+            <span className="block text-[13px] font-light tabular-nums text-white/60">{["Featured", film.year || null, film.runtime ? `${film.runtime} min` : null, "Details"].filter(Boolean).join(" · ")}</span>
+          </button>
+          {picks.length > 1 && (
+            <div role="group" aria-label="Featured films" className="hidden gap-0.5 md:flex">
+              {picks.map((p, i) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  aria-pressed={i === index}
+                  aria-label={p.title}
+                  onClick={() => {
+                    setHeld(true);
+                    setIndex(i);
+                  }}
+                  className="group grid h-11 w-6 place-items-center"
+                >
+                  <span className={`h-1.5 rounded-full transition-all duration-300 ${i === index ? "w-[22px] bg-white" : "w-1.5 bg-white/40 group-hover:bg-white/70"}`} />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }

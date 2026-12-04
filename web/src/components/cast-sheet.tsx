@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { X } from "@phosphor-icons/react";
@@ -39,8 +39,8 @@ export function FullCastButton({ detail, onOpen }: { detail: FilmDetail; onOpen:
   );
 }
 
-/** Every cast and key crew member, grouped, on a glass sheet over the film page. */
-export function CastSheet({ open, detail, go, onClose }: { open: boolean; detail: FilmDetail; go: (href: string) => void; onClose: () => void }) {
+/** A glass sheet over the film page, with the film's name and a heading. Escape, the cross or a tap outside closes it. */
+export function Sheet({ open, kicker, title, label, narrow, onClose, children }: { open: boolean; kicker?: string; title: ReactNode; label: string; narrow?: boolean; onClose: () => void; children: ReactNode }) {
   const reduce = useReducedMotion();
   const client = useSyncExternalStore(() => () => {}, () => true, () => false); // portals need document, which the server does not have
   useEffect(() => {
@@ -50,7 +50,6 @@ export function CastSheet({ open, detail, go, onClose }: { open: boolean; detail
     return () => window.removeEventListener("keydown", key, true);
   }, [open, onClose]);
   if (!client) return null;
-  const crew = detail.crew ?? [];
   return createPortal(
     <AnimatePresence>
       {open && (
@@ -66,49 +65,59 @@ export function CastSheet({ open, detail, go, onClose }: { open: boolean; detail
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label={`Cast and crew of ${detail.title}`}
+            aria-label={label}
             initial={reduce ? false : { opacity: 0, y: 40, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reduce ? { opacity: 0 } : { opacity: 0, y: 24 }}
             transition={{ duration: 0.45, ease: EASE }}
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[88dvh] w-full max-w-[980px] flex-col overflow-hidden rounded-t-[28px] bg-surface/90 text-white shadow-[0_40px_120px_rgba(0,0,0,0.6)] ring-1 ring-white/15 backdrop-blur-2xl sm:rounded-[28px]"
+            className={`flex max-h-[88dvh] w-full ${narrow ? "max-w-[480px]" : "max-w-[980px]"} flex-col overflow-hidden rounded-t-[28px] bg-surface/90 text-white shadow-[0_40px_120px_rgba(0,0,0,0.6)] ring-1 ring-white/15 backdrop-blur-2xl sm:rounded-[28px]`}
           >
             <header className="flex items-start justify-between gap-6 px-8 pb-5 pt-7">
               <div className="min-w-0">
-                <p className="text-sm font-normal text-white/55">{detail.title}</p>
-                <h2 className="mt-1 text-4xl font-extralight tracking-tight">Cast &amp; crew</h2>
+                {kicker && <p className="text-sm font-normal text-white/55">{kicker}</p>}
+                <h2 className={`mt-1 ${narrow ? "text-xl leading-7" : "text-4xl font-extralight tracking-tight"}`}>{title}</h2>
               </div>
               <button type="button" autoFocus aria-label="Close" onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 ring-1 ring-white/15 hover:bg-white/20">
                 <X size={18} weight="bold" />
               </button>
             </header>
             <div className="overflow-y-auto overscroll-contain px-8 pb-10">
-              <h3 className="mb-5 text-sm font-normal text-white/55">Cast</h3>
-              <ul className="grid grid-cols-1 gap-x-10 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-                {detail.cast.map((p) => (
-                  <li key={p.id + p.role}>
-                    <PersonRow p={p} go={go} />
-                  </li>
-                ))}
-              </ul>
-              {crew.length > 0 && (
-                <>
-                  <h3 className="mb-5 mt-12 text-sm font-normal text-white/55">Crew</h3>
-                  <ul className="grid grid-cols-1 gap-x-10 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-                    {crew.map((p) => (
-                      <li key={p.id + p.role}>
-                        <PersonRow p={p} go={go} />
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
+              {children}
             </div>
           </motion.div>
         </motion.div>
       )}
     </AnimatePresence>,
     document.body,
+  );
+}
+
+/** Every cast and key crew member, grouped. */
+export function CastSheet({ open, detail, go, onClose }: { open: boolean; detail: FilmDetail; go: (href: string) => void; onClose: () => void }) {
+  const crew = detail.crew ?? [];
+  return (
+    <Sheet open={open} kicker={detail.title} title="Cast &amp; crew" label={`Cast and crew of ${detail.title}`} onClose={onClose}>
+      <h3 className="mb-5 text-sm font-normal text-white/55">Cast</h3>
+      <ul className="grid grid-cols-1 gap-x-10 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+        {detail.cast.map((p) => (
+          <li key={p.id + p.role}>
+            <PersonRow p={p} go={go} />
+          </li>
+        ))}
+      </ul>
+      {crew.length > 0 && (
+        <>
+          <h3 className="mb-5 mt-12 text-sm font-normal text-white/55">Crew</h3>
+          <ul className="grid grid-cols-1 gap-x-10 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+            {crew.map((p) => (
+              <li key={p.id + p.role}>
+                <PersonRow p={p} go={go} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Sheet>
   );
 }

@@ -9,14 +9,17 @@ import { library } from "@/lib/library";
 import { collections } from "@/lib/collections";
 import { ConfirmDialog } from "./confirm-dialog";
 import { Reveal } from "./reveal";
-import { AccountRows } from "./account-section";
+import { AccountRows, DeleteAccount } from "./account-section";
+import { exportAccount } from "@/app/sync-actions";
 import { useAccount } from "@/lib/account";
+import { Switch } from "./controls";
+import { PrivacySection } from "./privacy-section";
 
 const KEYS = ["rolling-now.settings", "rolling-now.library", "rolling-now.collections"];
 
 function Section({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
-    <Reveal as="section" id={id} className="border-t border-white/10 py-12">
+    <Reveal as="section" id={id} className="scroll-mt-10 border-t border-white/10 py-12">
       <h2 className="reveal-item mb-8 text-3xl font-light tracking-tight">{title}</h2>
       <div className="reveal-item flex flex-col gap-8" style={{ ["--i" as string]: 1 }}>{children}</div>
     </Reveal>
@@ -35,14 +38,6 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
   );
 }
 
-function Switch({ on, label, onChange }: { on: boolean; label: string; onChange: (v: boolean) => void }) {
-  return (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} className={`relative h-8 w-14 rounded-full transition-colors ${on ? "bg-white" : "bg-white/15"}`}>
-      <span className={`absolute top-1 size-6 rounded-full transition-all duration-200 ${on ? "left-7 bg-black" : "left-1 bg-white"}`} />
-    </button>
-  );
-}
-
 const btn = "rounded-full px-6 py-2.5 text-[15px] text-white/85 ring-1 ring-white/20 transition-colors hover:bg-white/10";
 
 export function SettingsView() {
@@ -53,8 +48,14 @@ export function SettingsView() {
   const [note, setNote] = useState("");
   const [confirm, setConfirm] = useState(false);
 
-  const exportData = () => {
-    const data = Object.fromEntries(KEYS.map((k) => [k, JSON.parse(localStorage.getItem(k) ?? "{}")]));
+  const exportData = async () => {
+    setNote("");
+    const data: Record<string, unknown> = Object.fromEntries(KEYS.map((k) => [k, JSON.parse(localStorage.getItem(k) ?? "{}")]));
+    if (account.signedIn) {
+      const server = await exportAccount().catch(() => null);
+      if (!server) return setNote("Could not reach your account, so nothing was downloaded. Try again in a moment.");
+      data.account = server; // Import reads only the keys above
+    }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
     a.download = `rolling-now-${new Date().toISOString().slice(0, 10)}.json`;
@@ -82,7 +83,7 @@ export function SettingsView() {
   };
 
   return (
-    <main className="mx-auto min-h-[100dvh] max-w-[860px] px-10 pb-32 pt-40">
+    <main className="mx-auto min-h-[100dvh] max-w-[860px] px-4 md:px-10 pb-32 pt-40">
       <h1 className="text-6xl font-extralight tracking-tight">Settings</h1>
 
       <div className="mt-14">
@@ -91,6 +92,8 @@ export function SettingsView() {
             <AccountRows Row={Row} />
           </Section>
         )}
+
+        {account.signedIn && <PrivacySection Section={Section} Row={Row} />}
 
         <Section title="Profile">
           <Row label="Display name" hint="Shown in your menu and on your profile. It is not shared when you share your taste.">
@@ -133,7 +136,7 @@ export function SettingsView() {
           <Row label="Auto-advance the featured film" hint="The big picture on Discover moves to the next pick every few seconds.">
             <Switch on={!s.noAutoplay} label="Auto-advance the featured film" onChange={(v) => settings.set({ noAutoplay: !v })} />
           </Row>
-          <Row label="Welcome tour" hint="Go through country, services and favourite films again.">
+          <Row label="Welcome tour" hint="Go through your services and favourite films again.">
             <Link href="/welcome" className={btn}>Run again</Link>
           </Row>
         </Section>
@@ -141,10 +144,10 @@ export function SettingsView() {
         <Section title="Your data">
           <p className="max-w-[60ch] text-[15px] font-light leading-relaxed text-white/55">
             {account.signedIn
-              ? "Your library, lists, reminders and settings are saved to your account, and kept on this device too. Export downloads a copy of what is on this device."
+              ? "Your library, lists, reminders and settings are saved to your account, and kept on this device too."
               : "You are not signed in, so your library, lists, reminders and settings live in this browser only and nothing is sent to a server. Create an account to keep them on every device."}
           </p>
-          <Row label="Export" hint="Downloads a JSON file.">
+          <Row label="Export" hint={account.signedIn ? "Downloads a JSON file with everything in your account and on this device." : "Downloads a JSON file."}>
             <button type="button" onClick={exportData} className={btn}>Download my data</button>
           </Row>
           <Row label="Import" hint="Replaces matching data in this browser with the file.">
@@ -152,10 +155,16 @@ export function SettingsView() {
             <button type="button" onClick={() => file.current?.click()} className={btn}>Choose a file</button>
           </Row>
           {note && <p role="status" className="text-[15px] text-white/70">{note}</p>}
-          <Row label="Delete everything" hint="Clears your library, lists, reminders and settings from this browser. This cannot be undone.">
-            <button type="button" onClick={() => setConfirm(true)} className={btn}>Delete my data</button>
-            <ConfirmDialog open={confirm} title="Delete everything?" body="Your library, lists, reminders and settings will be cleared from this browser. This cannot be undone." confirm="Delete" onConfirm={wipe} onCancel={() => setConfirm(false)} />
-          </Row>
+          {account.signedIn ? (
+            <Row label="Delete account" hint="Removes your account and everything in it, on every device: library, lists, diary, followers and your sign-in. This cannot be undone.">
+              <DeleteAccount />
+            </Row>
+          ) : (
+            <Row label="Delete everything" hint="Clears your library, lists, reminders and settings from this browser, keeping only your country. This cannot be undone.">
+              <button type="button" onClick={() => setConfirm(true)} className={btn}>Delete my data</button>
+              <ConfirmDialog open={confirm} title="Delete everything?" body="Your library, lists, reminders and settings will be cleared from this browser, apart from your country. This cannot be undone." confirm="Delete" onConfirm={wipe} onCancel={() => setConfirm(false)} />
+            </Row>
+          )}
         </Section>
 
         <Section id="about" title="About">

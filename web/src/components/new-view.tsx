@@ -96,7 +96,7 @@ export function NewView() {
   const regionName = REGIONS.find((r) => r.code === region)?.name ?? region;
 
   return (
-    <main className="mx-auto min-h-[100dvh] max-w-[1600px] px-10 pb-32 pt-40 lg:px-16">
+    <main className="mx-auto min-h-[100dvh] max-w-[1600px] px-4 md:px-10 pb-32 pt-40 lg:px-16">
       <h1 className="text-6xl font-extralight tracking-tight">New</h1>
       <p className="mt-5 max-w-[56ch] text-xl font-light leading-relaxed text-white/70">What just came out and what is coming, for {regionName}.</p>
 

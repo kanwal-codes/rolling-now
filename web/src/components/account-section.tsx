@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { changePassword } from "@/app/auth-actions";
+import { changePassword, deleteAccount } from "@/app/auth-actions";
 import { useAccount } from "@/lib/account";
+import { toast } from "@/lib/toast";
 import { PasswordField } from "./auth-form";
 
 const btn = "rounded-full px-6 py-2.5 text-[15px] text-white/85 ring-1 ring-white/20 transition-colors hover:bg-white/10";
@@ -50,6 +51,59 @@ function ChangePassword() {
       </div>
       <p role="alert" aria-live="polite" className="min-h-5 text-sm text-white/75">
         {message && !message.ok ? message.text : ""}
+      </p>
+    </form>
+  );
+}
+
+/** Deleting the account: a second step that says what goes, and asks for the password. */
+export function DeleteAccount() {
+  const account = useAccount();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [pending, start] = useTransition();
+  const [error, setError] = useState("");
+
+  if (!open)
+    return (
+      <button type="button" onClick={() => setOpen(true)} className={btn}>
+        Delete my account
+      </button>
+    );
+  return (
+    <form
+      className="flex w-[320px] max-w-full flex-col gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setError("");
+        start(async () => {
+          const res = await deleteAccount(password).catch(() => ({ ok: false as const, error: "Could not reach Rolling Now. Try again in a moment." }));
+          if (!res.ok) return setError(res.error);
+          toast({ key: "account-deleted", text: "Your account was deleted." });
+          account.signOut(); // clears this browser's copy and goes home
+        });
+      }}
+    >
+      <PasswordField id="delete-password" value={password} onChange={setPassword} autoComplete="current-password" placeholder="Your password" />
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" disabled={pending} className="rounded-full bg-white px-6 py-2.5 text-[15px] font-medium text-black disabled:opacity-60">
+          {pending ? "Deleting..." : "Delete for good"}
+        </button>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => {
+            setOpen(false);
+            setPassword("");
+            setError("");
+          }}
+          className={btn}
+        >
+          Cancel
+        </button>
+      </div>
+      <p role="alert" aria-live="polite" className="min-h-5 text-sm text-white/75">
+        {error}
       </p>
     </form>
   );

@@ -28,8 +28,25 @@ export type Home = {
   source: "tmdb" | "sample";
   picks: Film[];
   trending: Film[];
+  /** Released films with enough votes, by popularity. Missing from an older api and from the sample films. */
+  top?: Film[];
   moods: Record<MoodKey, Film[]>;
+  /** Missing from an older api, the sample films, and a catalogue with no awards on file. */
+  awards?: AwardShelf;
 };
+
+export type FilmAwards = {
+  /** null when the film has won no Oscar. count and nominations are null when only the category names are known. */
+  oscars: { count: number | null; nominations: number | null; bestPicture: boolean; categories: string[] } | null;
+  /** Oscar categories it was nominated in, for a film that won none. */
+  nominated: string[];
+  /** Other awarding bodies. Their lists can have gaps, so they are named and never totalled. */
+  others: { body: string; categories: string[] }[];
+};
+
+export type AwardFilm = Film & { awards: FilmAwards };
+
+export type AwardShelf = { ceremony: number; latest: AwardFilm[]; most: AwardFilm[]; hindi: AwardFilm[] };
 
 
 export type Credit = { id: string; name: string };
@@ -88,6 +105,7 @@ export type FilmDetail = Film & {
   more?: { id: string; title: string; reason: string; films: Film[] }[];
   availability: Record<string, RegionAvailability>;
   vibe?: Vibe | null;
+  awards?: FilmAwards;
   /** YouTube key of the trailer, when there is one. */
   trailer?: string | null;
   /** Regions where the film is in cinemas now. */

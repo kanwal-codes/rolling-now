@@ -1,7 +1,11 @@
 "use client";
 
 import { loadFilm } from "@/app/actions";
+import { createStore } from "./store";
 import type { FilmDetail } from "./types";
+
+/** The last film opened in this browser, for "Because you opened" on Discover. It never leaves the browser. */
+export const lastOpened = createStore<{ id?: string; title?: string }>("rolling-now.last-opened", {});
 
 const TTL = 10 * 60_000;
 const kept = new Map<string, { at: number; promise: Promise<FilmDetail | null> }>();

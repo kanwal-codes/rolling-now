@@ -18,7 +18,7 @@ async function Body({ params }: { params: Promise<{ token: string }> }) {
   const list = await getSharedList((await params).token);
   if (!list) notFound();
   return (
-    <main className="mx-auto min-h-[100dvh] max-w-[1600px] px-10 pb-32 pt-40 lg:px-16">
+    <main className="mx-auto min-h-[100dvh] max-w-[1600px] px-4 md:px-10 pb-32 pt-40 lg:px-16">
       <p className="text-sm font-normal text-white/55">{list.by ? `A list by ${list.by}` : "A shared list"}</p>
       <h1 className="mt-3 text-balance text-6xl font-extralight tracking-tight">{list.name}</h1>
       <p className="mt-4 text-base font-light text-white/55">

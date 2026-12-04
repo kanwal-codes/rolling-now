@@ -2,8 +2,9 @@ import { dayFromNow, isoDate } from "../dates.ts";
 import type { Row, Sql } from "../db.ts";
 import { Builder, nearest, vectorLiteral } from "../db.ts";
 import type { TmdbClient } from "../ingest/tmdb.ts";
+import { Awards } from "./awards.ts";
 import { GENRE_MOODS, moodsFromGenres, moodsFromTags, TAG_MOODS } from "./moods.ts";
-import type { Availability, Film, FilmDetail, Home, MoreRow, NewFilms, PersonDetail, Provider, Vibe } from "./views.ts";
+import type { AwardFilm, AwardShelf, Availability, Film, FilmDetail, Home, MoreRow, NewFilms, PersonDetail, Provider, Vibe } from "./views.ts";
 
 const COLS = "m.id, m.title, m.release_date, m.runtime, m.overview, m.tagline, m.poster_path, m.backdrop_path, m.logo_path";
 /** A film is in a mood by its tags when it has them, by its genres otherwise. Needs "left join movie_tag t". */
@@ -44,6 +45,7 @@ export interface SearchQuery {
   mood?: string | null;
   runtimeMax?: number | null;
   decade?: number | null;
+  language?: string | null;
   sort?: string | null;
   region?: string | null;
   providers?: number[];
@@ -66,10 +68,12 @@ const languageName = (code: string) => {
 export class Catalog {
   private readonly sql: Sql;
   private readonly tmdb: TmdbClient;
+  private readonly awards: Awards;
 
-  constructor(sql: Sql, tmdb: TmdbClient) {
+  constructor(sql: Sql, tmdb: TmdbClient, awards = new Awards()) {
     this.sql = sql;
     this.tmdb = tmdb;
+    this.awards = awards;
   }
 
   async home(): Promise<Home> {
@@ -92,7 +96,26 @@ export class Catalog {
         .run(sql);
       moods[mood] = fresh(rows, 20).map((r) => film(r));
     }
-    return { source: "tmdb", picks: picks.map((r) => film(r)), trending: trending.map((r) => film(r)), moods };
+    // The numbered list on Discover: films that are out, with enough votes that a thinly known title cannot take the top spot. It may repeat the rows above.
+    const top = await sql.unsafe(`select ${COLS} from movie m where m.poster_path is not null and m.release_date <= $1::date and m.vote_count >= 100 order by m.popularity desc nulls last limit 10`, [isoDate(new Date())]);
+    const awards = await this.awardShelf();
+    return { source: "tmdb", picks: picks.map((r) => film(r)), trending: trending.map((r) => film(r)), top: top.map((r) => film(r)), moods, ...(awards && { awards }) };
+  }
+
+  private async awardShelf(): Promise<AwardShelf | undefined> {
+    const latest = this.awards.latest();
+    // more than are shown, as some winners are not in the catalogue or have no wide picture
+    const newest = latest.ids.slice(0, 30);
+    const most = this.awards.mostOscars().slice(0, 60);
+    const india = this.awards.honouredInIndia();
+    const all = [...new Set([...newest, ...most, ...india])];
+    if (!all.length) return undefined;
+    const rows = await this.sql.unsafe(`select ${COLS}, m.original_language, m.vote_count from movie m where m.id = any($1::int[]) and m.backdrop_path is not null`, [all]);
+    const byId = new Map(rows.map((r) => [r.id as number, r]));
+    const shelf = (ids: number[]): AwardFilm[] => ids.filter((id) => byId.has(id)).slice(0, 12).map((id) => ({ ...film(byId.get(id)!), awards: this.awards.of(id)! }));
+    const hindi = india.filter((id) => byId.get(id)?.original_language === "hi").sort((a, b) => (byId.get(b)!.vote_count ?? 0) - (byId.get(a)!.vote_count ?? 0));
+    const out = { ceremony: latest.ceremony, latest: shelf(newest), most: shelf(most), hindi: shelf(hindi) };
+    return out.latest.length || out.most.length || out.hindi.length ? out : undefined;
   }
 
   /** Cards for the given ids, in the order given. Ids that no longer exist are skipped. */
@@ -152,6 +175,7 @@ export class Catalog {
       more,
       availability,
       vibe,
+      awards: this.awards.of(id),
       trailer,
       inTheatres,
     };
@@ -250,8 +274,9 @@ export class Catalog {
     return out;
   }
 
-  async search(s: SearchQuery): Promise<Film[]> {
-    const b = new Builder().add(`select ${COLS} from movie m left join movie_tag t on t.movie_id = m.id where m.poster_path is not null`);
+  /** A page of films, and how many match in all (0 for a page past the end). */
+  async search(s: SearchQuery): Promise<{ films: Film[]; total: number }> {
+    const b = new Builder().add(`select ${COLS}, count(*) over()::int as total from movie m left join movie_tag t on t.movie_id = m.id where m.poster_path is not null`);
     const text = !!s.q && s.q.trim() !== "";
     const q = s.q?.trim() ?? "";
     const like = `%${likeEscape(q)}%`;
@@ -260,6 +285,7 @@ export class Catalog {
     }
     if (s.mood && s.mood in GENRE_MOODS) b.add(` and ${MOOD_MATCH}`, TAG_MOODS[s.mood], GENRE_MOODS[s.mood]);
     if (s.runtimeMax != null) b.add(" and m.runtime <= ?", s.runtimeMax);
+    if (s.language) b.add(" and m.original_language = ?", s.language);
     if (s.decade != null) b.add(" and m.release_date >= ?::date and m.release_date < ?::date", `${s.decade}-01-01`, `${s.decade + 10}-01-01`);
     if (s.providers?.length) {
       b.add(" and exists (select 1 from movie_provider mpv where mpv.movie_id = m.id and mpv.region = ? and mpv.provider_id = any(?::int[]) and mpv.kind = any(?::text[]))", s.region ?? "CA", s.providers, STREAMING);
@@ -271,7 +297,8 @@ export class Catalog {
     else if (text) b.add(" order by case when m.title ilike ? then greatest(similarity(m.title, ?), 0.5) when similarity(m.title, ?) >= 0.3 then similarity(m.title, ?) else 0 end desc, m.popularity desc nulls last", like, q, q, q);
     else b.add(" order by m.popularity desc nulls last");
     b.add(` limit ${PAGE_SIZE} offset ${Math.max(0, s.page ?? 0) * PAGE_SIZE}`);
-    return (await b.run(this.sql)).map((r) => film(r));
+    const rows = await b.run(this.sql);
+    return { films: rows.map((r) => film(r)), total: rows[0]?.total ?? 0 };
   }
 
   /** Films whose feel is closest to a free-text description, e.g. "a warm hug after a terrible day". */
@@ -282,17 +309,19 @@ export class Catalog {
     return rows.map((r) => film(r));
   }
 
-  async news(region: string, providers: number[]): Promise<NewFilms> {
+  /** popularFirst orders coming and newly streaming films by how talked about they are (Discover), not by date (the New page). */
+  async news(region: string, providers: number[], popularFirst = false): Promise<NewFilms> {
     const { sql } = this;
     const today = isoDate(new Date());
     const theatrical = `select ${COLS}, min(r.release_date)::text as d from movie m join movie_release r on r.movie_id = m.id where r.region = $1 and r.type in (2, 3) and m.poster_path is not null and `;
     const dated = (r: Row) => film(r, { date: r.d });
     const nowPlaying = await sql.unsafe(`${theatrical}r.release_date between $2::date and $3::date group by m.id order by m.popularity desc nulls last limit 20`, [region, dayFromNow(-45), today]);
     // The most talked-about releases of the next few months, shown in date order, so unknown titles do not fill the list.
-    const upcoming = (await sql.unsafe(`${theatrical}r.release_date > $2::date and r.release_date <= $3::date group by m.id order by m.popularity desc nulls last limit 36`, [region, today, dayFromNow(120)])).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
+    const upcoming = (await sql.unsafe(`${theatrical}r.release_date > $2::date and r.release_date <= $3::date group by m.id order by m.popularity desc nulls last limit 36`, [region, today, dayFromNow(120)]));
+    if (!popularFirst) upcoming.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
     const landed = providers.length
       ? await sql.unsafe(
-          `select ${COLS}, m.release_date::text as d from movie m where m.poster_path is not null and m.release_date between $2::date and $3::date and exists (select 1 from movie_provider mpv where mpv.movie_id = m.id and mpv.region = $1 and mpv.provider_id = any($4::int[]) and mpv.kind = any($5::text[])) order by m.release_date desc limit 24`,
+          `select ${COLS}, m.release_date::text as d from movie m where m.poster_path is not null and m.release_date between $2::date and $3::date and exists (select 1 from movie_provider mpv where mpv.movie_id = m.id and mpv.region = $1 and mpv.provider_id = any($4::int[]) and mpv.kind = any($5::text[])) order by ${popularFirst ? "m.popularity desc nulls last" : "m.release_date desc"} limit 24`,
           [region, dayFromNow(-150), today, providers, STREAMING],
         )
       : [];
