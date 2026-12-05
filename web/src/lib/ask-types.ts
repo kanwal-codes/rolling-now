@@ -13,6 +13,7 @@ export type Criteria = {
   yearMax: number | null;
   certificationMax: string | null;
   people: string[];
+  peopleExclude?: string[];
   moods: string[];
   energyMax: number | null;
   emotionalIntensityMax: number | null;

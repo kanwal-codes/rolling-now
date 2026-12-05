@@ -28,6 +28,7 @@ export interface Criteria {
   yearMax: number | null;
   certificationMax: string | null;
   people: string[];
+  peopleExclude: string[]; // actors and directors they said no to
   moods: string[];
   energyMax: number | null;
   emotionalIntensityMax: number | null;
@@ -54,6 +55,7 @@ export const emptyCriteria = (): Criteria => ({
   yearMax: null,
   certificationMax: null,
   people: [],
+  peopleExclude: [],
   moods: [],
   energyMax: null,
   emotionalIntensityMax: null,
@@ -90,7 +92,7 @@ const isEmptyPreferences = (p: Preferences) =>
   !p.avoidGenres.length && !p.likeGenres.length && p.yearMin == null && !p.likeCountries.length && !p.likePeople.length && p.certificationMax == null && p.runtimeMax == null && !p.onlyMyServices;
 
 export const hasHardFilter = (c: Criteria) =>
-  c.languages.length > 0 || c.genresInclude.length > 0 || c.genresExclude.length > 0 || c.runtimeMin != null || c.runtimeMax != null || c.yearMin != null || c.yearMax != null || c.certificationMax != null || c.people.length > 0;
+  c.languages.length > 0 || c.genresInclude.length > 0 || c.genresExclude.length > 0 || c.runtimeMin != null || c.runtimeMax != null || c.yearMin != null || c.yearMax != null || c.certificationMax != null || c.people.length > 0 || c.peopleExclude.length > 0;
 
 export const hasSoftAttribute = (c: Criteria) =>
   c.moods.length > 0 || c.energyMax != null || c.emotionalIntensityMax != null || c.romanceLevelMin != null || c.humor.length > 0 || c.suspenseMax != null || c.ending != null || c.context != null || (c.vibeText != null && c.vibeText.trim() !== "");
@@ -104,6 +106,8 @@ type Json = any;
 
 /** Normalises the model's answer (snake_case JSON) into Criteria inside the allowed vocabulary. Unknown values are dropped, numbers are range-checked. */
 export function normalize(n: Json): Criteria {
+  const without = free(n?.people_exclude, 8);
+  const barred = new Set(without.map((x) => x.toLowerCase()));
   const intent = oneOf(n?.intent_type, INTENTS);
   const novelty = oneOf(n?.novelty, NOVELTY);
   return {
@@ -116,7 +120,8 @@ export function normalize(n: Json): Criteria {
     yearMin: range(n?.year_min, 1900, 2100),
     yearMax: range(n?.year_max, 1900, 2100),
     certificationMax: oneOf(n?.certification_max, CERTIFICATIONS),
-    people: free(n?.people, 4),
+    people: free(n?.people, 4).filter((x) => !barred.has(x.toLowerCase())), // a name they said no to is never searched for
+    peopleExclude: without,
     moods: list(n?.moods, MOODS, MAX_MOODS),
     energyMax: range(n?.energy_max, 1, 3),
     emotionalIntensityMax: range(n?.emotional_intensity_max, 1, 5),
@@ -146,6 +151,7 @@ export function sanitize(c: Partial<Criteria> | null | undefined): Criteria {
     year_max: c?.yearMax,
     certification_max: c?.certificationMax,
     people: c?.people,
+    people_exclude: c?.peopleExclude,
     moods: c?.moods,
     energy_max: c?.energyMax,
     emotional_intensity_max: c?.emotionalIntensityMax,

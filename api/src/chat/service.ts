@@ -144,14 +144,17 @@ export class ChatService {
     const people = await this.retrieval.resolvePeople(c.people);
     for (const missing of await this.retrieval.unresolvedPeople(c.people, people)) notes.push(`I could not find anyone called "${missing}".`);
     if (c.people.length && !people.length) c = { ...c, people: [] };
+    const without = await this.retrieval.resolvePeople(c.peopleExclude);
+    for (const missing of await this.retrieval.unresolvedPeople(c.peopleExclude, without)) notes.push(`I could not find anyone called "${missing}", so nothing was left out for that name.`);
+    if (c.peopleExclude.length && !without.length) c = { ...c, peopleExclude: [] };
 
     const surprise = c.intentType === SURPRISE;
     // With no feeling or film to match, start from the films nearest this person's taste rather than simply the most popular.
     const byTaste = query == null && !surprise && personalised(me) && me.taste!.vector != null;
     const order = byTaste ? me.taste!.vector : query;
-    let candidates = await this.retrieval.candidates(c, people, order, exclude, false, surprise, avail);
+    let candidates = await this.retrieval.candidates(c, people, order, exclude, false, surprise, avail, without);
     if (candidates.length < RESULTS && c.genresInclude.length > 1) {
-      candidates = await this.retrieval.candidates(c, people, order, exclude, true, surprise, avail);
+      candidates = await this.retrieval.candidates(c, people, order, exclude, true, surprise, avail, without);
       notes.push(`Few films match all of ${c.genresInclude.join(" and ")}, so I included films matching either.`);
     }
     if (byTaste) candidates = candidates.map((x) => ({ ...x, similarity: null })); // ordered by taste, but scored by the taste term, not as a feeling match
@@ -239,6 +242,7 @@ export function summary(c: Criteria, count: number): string {
   else if (c.yearMax != null) parts.push(`up to ${c.yearMax}`);
   if (c.certificationMax != null) parts.push(`rated ${c.certificationMax} or lower`);
   if (c.people.length) parts.push(`with ${c.people.join(" and ")}`);
+  if (c.peopleExclude.length) parts.push(`without ${c.peopleExclude.join(" or ")}`);
   if (c.similarToTitle != null) parts.push(`like ${c.similarToTitle}`);
   if (c.vibeText != null && !parts.length) parts.push(c.vibeText);
   if (c.intentType === SURPRISE) parts.push("a surprise");

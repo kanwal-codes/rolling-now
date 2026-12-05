@@ -2,6 +2,7 @@
   {"name": "a film we do not have is never saved", "turns": ["I loved Parasite"], "expect": {"records": 0, "cards": false}},
   {"name": "a film named as loved is recorded", "turns": ["I loved Inception, more like that"], "expect": {"records": 1, "excludeTitle": "Inception"}},
   {"name": "narrowing down", "turns": ["a thriller for tonight", "shorter, under 100 minutes"], "expect": {"runtimeMaxAtMost": 100, "genres": ["Thriller"]}},
+  {"name": "no Ryan Reynolds", "turns": ["a funny action movie from the last ten years", "i dont wany ryan reynolds in it", "Show me different ones"], "expect": {"without": "Ryan Reynolds"}},
   {"name": "the second one", "turns": ["Hindi comedies", "tell me about the second one"], "expect": {"saysShown": 2, "cards": false, "notSays": ["vouch", "confirm", "showed up"]}},
   {"name": "a genre turned away", "turns": ["I hate horror. Something creepy for tonight anyway"], "expect": {"noGenres": ["Horror"]}},
   {"name": "Hinglish", "turns": ["kuch halka phulka dikhao aaj raat"], "expect": {}},

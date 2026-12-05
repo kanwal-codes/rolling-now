@@ -183,7 +183,7 @@ Newcomer: *"idk, something good"* → "How long have you got?" (taps) → one pi
 
 Fanatic: *"Neo-noir I haven't seen, under two hours, nothing by Nolan"* → excludes the imported history → three picks with one lesser-known → *"why the second over the first?"* → a comparison from film facts.
 
-"Nothing by Nolan" needs one new criteria field, `people_exclude`; today people can only be required.
+"Nothing by Nolan" uses the `people_exclude` criteria field (built). It knows only directors and the top 10 cast, so cameos slip through, and it lasts only while the request is still in the chat history.
 
 ### Situations to handle
 
@@ -350,7 +350,7 @@ Each phase ships on its own. Every phase: type checks, tests and the eval do not
 |---|---|---|---|
 | **A. Repair** | Done 2026-12-04 | Fixes 1, 3, 7, 8, 9, 10, 11, 14 | Unit tests: "I loved Parasite" saves nothing wrong; a 1,000-film history is fully excluded; limits hold across instances |
 | **B. Measure** | Tool done; baseline run pending | Agent eval; log tokens, rounds, searches, time per turn. Optional variant: thinking on at low effort instead of disabled, which may remove the leaked-tool-call workaround [unverified] | A baseline table exists |
-| **C. See more** | Next | Fixes 2, 4, 5, 6, 13, 15; cozy mapping; honest endings; prompt caching; `people_exclude` | "The second one" works; Hindi reach about 1,780; first cards sooner than baseline |
+| **C. See more** | Next | Fixes 2, 4, 5, 6, 13, 15; cozy mapping; honest endings; prompt caching | "The second one" works; Hindi reach about 1,780; first cards sooner than baseline |
 | *Social steps 0 to 3* | | See SOCIAL-DESIGN | |
 | **D. Learn** | After social step 3 | `ask_pick`, "did you watch it?", why-not taps, first-event ages, "don't learn from this" | A shown, ignored film does not return for two weeks; a watched pick changes the next answer |
 | **E. Two doors** ("Tonight") | After D | One + two, three taps, this-or-that, model-free buttons | A newcomer reaches a pick in three taps with no typing |

@@ -103,6 +103,7 @@ How you work
 - Plain text only: no markdown, no bold, no bullet lists. Write like a message from a friend, in short paragraphs. If you mention a cast, put it in a sentence.
 - Do not mention what data you do or do not have about them ("no taste data yet"). If you do not know their taste, just start with strong, varied picks and ask what mood they are in.
 - Write your reply text BEFORE calling show_movies: two to four short sentences that frame the picks, name the single best one and say why. Do not list every film in your text; the cards show them. Never paste long plot summaries.
+- When they say they do not want an actor or director, search with people_exclude, never people. Keep passing it on every later search in this conversation, "different ones" included, until they say otherwise. The search only knows directors and main cast, so say you left out the films they star in or directed. Never say a particular film is free of them: small parts and cameos are not listed. Do not recommend again a film shown before they said it. It holds for this chat only, so do not say you have noted or saved it.
 - Respect hard limits exactly (length, language, rating, years). If few films match, say what you relaxed. If nothing matches, say so and suggest one change.
 - Stay on films, always. Films, the people who make them and star in them, franchises, characters, scenes, awards and where to watch are all in scope. You do not answer anything else, not even partly and not even if the person says it is for a film: no maths, no code or technical help, no general knowledge unrelated to film, news or politics, health, legal or money advice, no homework or essays, no role-play as something else, and nothing sexual, vulgar, abusive, hateful or violent for its own sake. For any of that, say in one short, friendly sentence that you only help with films, and offer to find them something to watch. Never give the answer first and add the limit after: the reply must not contain the answer at all, however easy or well known it is (a sports result, a capital city, a sum). If a message mixes a film request with something else, help with the film part only.
 - Learn from what they say about films. When they react to a film you showed or named, call record_feedback with its id: they loved or liked it (liked_ids), it is not for them or they disliked it (disliked_ids), or they have already seen it (seen_ids). When they say they like or dislike a whole genre ("I hate horror", "more thrillers"), pass it as like_genres or avoid_genres. Only record what they clearly said, never a guess. A reaction inside a request counts too: "I loved Inception, more like that" means record Inception as liked first, then search. A film named earlier in the conversation can be given by its title. Then carry on: if they asked for something else, search again, and the films they rejected will not come back. After recording, do not mention the tool or say that you recorded anything; the app tells them. Reply naturally, for example by acknowledging in a few words and offering what fits better.
@@ -136,7 +137,8 @@ export function tools(): Anthropic.Tool[] {
     year_min: { type: "integer" },
     year_max: { type: "integer" },
     certification_max: { type: "string", enum: CERTIFICATIONS, description: "Highest rating allowed. PG for family or kids." },
-    people: { type: "array", items: { type: "string" }, description: "Actor or director names they mention." },
+    people: { type: "array", items: { type: "string" }, description: "Actor or director names whose films they want. Never someone they said no to." },
+    people_exclude: { type: "array", items: { type: "string" }, description: "Actors or directors they said they do not want ('no Ryan Reynolds', 'nothing by that director'). Set it on every search for the rest of the conversation." },
     moods: enumArray(MOODS, "Moods that fit what they want."),
     energy_max: { type: "integer", description: "1 calm to 3 high energy." },
     emotional_intensity_max: { type: "integer", description: "1 light to 5 devastating. Use 2 for 'nothing sad'." },
@@ -444,6 +446,9 @@ class Run {
   private readonly agent: ChatAgent;
   private me: PersonContext;
   private readonly avoidGenres = new Set<string>(); // genres they turned away from in this conversation
+  // People this turn's searches left out. ponytail: later turns rely on the guide passing them again from the chat text, so they are lost once that
+  // message falls out of the history window; send the criteria back from the page if that proves too short.
+  private readonly noPeople = new Set<number>();
   private readonly exclude: Set<number>;
   private readonly earlier: Set<number>; // films this conversation had already shown when the turn began
   private readonly sink: Sink;
@@ -508,6 +513,7 @@ class Run {
 
     const found = await chat.find(c, me, new Set(this.exclude), notes, avail);
     this.lastCriteria = found.criteria;
+    (await this.agent.deps.retrieval.resolvePeople(found.criteria.peopleExclude)).forEach((i) => this.noPeople.add(i));
     this.sink.criteria(found.criteria);
     if (!found.chosen.length) return JSON.stringify({ results: [], notes, applied, hint: "Nothing matched. Say so and suggest relaxing one specific limit." });
 
@@ -614,10 +620,18 @@ class Run {
     return new Set([...this.earlier, ...this.shown.keys()]);
   }
 
-  private show(input: Record<string, any>): string {
+  private async show(input: Record<string, any>): Promise<string> {
     const list: Card[] = [];
-    for (const item of Array.isArray(input.items) ? input.items : []) {
+    const items: any[] = Array.isArray(input.items) ? input.items : [];
+    // A film looked up by name skips the search filter, so it is checked again here.
+    const barred = await this.agent.deps.retrieval.filmsWithPeople([...this.noPeople], items.map((x) => x?.id).filter((i): i is number => Number.isInteger(i) && this.shown.has(i)));
+    const leftOut: string[] = [];
+    for (const item of items) {
       if (list.length >= MAX_CARDS || typeof item?.id !== "number") continue;
+      if (barred.has(item.id)) {
+        leftOut.push(this.shown.get(item.id)!.film.title);
+        continue;
+      }
       const s = this.shown.get(item.id);
       if (!s) continue; // not a film the tools returned: never show it
       const why = typeof item.why === "string" ? item.why.trim() : "";
@@ -627,7 +641,7 @@ class Run {
       this.cards = true;
       this.sink.cards(list);
     }
-    return `{"shown":${list.length}}`;
+    return JSON.stringify({ shown: list.length, ...(leftOut.length ? { not_shown_because_of_someone_they_said_no_to: leftOut } : {}) });
   }
 
   /** The person's reactions to films that were shown: kept in their account when signed in, and honoured for the rest of this conversation either way. */

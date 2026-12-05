@@ -40,7 +40,7 @@ export class Retrieval {
   }
 
   /** queryVector: when set, candidates are the nearest films to it; films without an embedding are skipped. */
-  async candidates(c: Criteria, personIds: number[], queryVector: number[] | null, exclude: Set<number>, anyGenre: boolean, random: boolean, avail: Availability | null = null): Promise<Candidate[]> {
+  async candidates(c: Criteria, personIds: number[], queryVector: number[] | null, exclude: Set<number>, anyGenre: boolean, random: boolean, avail: Availability | null = null, withoutIds: number[] = []): Promise<Candidate[]> {
     const b = new Builder().add(
       "select m.id, m.title, extract(year from m.release_date)::int as year, m.runtime, m.original_language, m.genres, t.moods, t.energy, t.emotional_intensity, t.romance_level, t.humor, t.suspense, t.ending, t.contexts, coalesce(t.confidence, 0) as confidence, t.summary, coalesce(m.vote_average, 0) as vote_average, coalesce(m.vote_count, 0) as vote_count, coalesce(m.popularity, 0) as popularity, m.countries",
     );
@@ -62,6 +62,7 @@ export class Retrieval {
       b.add(" and coalesce(array_position(?::text[], m.certifications ->> 'CA'), array_position(?::text[], m.certifications ->> 'US')) <= ?", CERTIFICATIONS, CERTIFICATIONS, CERTIFICATIONS.indexOf(c.certificationMax) + 1);
     }
     if (personIds.length) b.add(" and exists (select 1 from movie_person mp where mp.movie_id = m.id and mp.person_id = any(?::int[]))", personIds);
+    if (withoutIds.length) b.add(" and not exists (select 1 from movie_person mp where mp.movie_id = m.id and mp.person_id = any(?::int[]))", withoutIds);
     if (avail?.providers.length) {
       b.add(" and exists (select 1 from movie_provider mp where mp.movie_id = m.id and mp.region = ? and mp.provider_id = any(?::int[]) and mp.kind in ('flatrate', 'free', 'ads'))", avail.region, avail.providers);
     }
