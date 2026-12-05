@@ -19,7 +19,7 @@ export interface Config {
   supabaseUrl: string;
   /** Supabase's secret key, used only to remove a deleted account's sign-in. It opens the whole project: never give it to the web app. */
   supabaseSecretKey: string;
-  chat: { perClientPerDay: number; totalPerDay: number };
+  chat: { perClientPerDay: number; totalPerDay: number; searchesPerDay: number; proxySecret: string };
   ranking: RankingWeights;
 }
 
@@ -81,7 +81,7 @@ export function loadConfig(env: Env = process.env): Config {
     openai: { apiKey: env.OPENAI_API_KEY ?? "", model: "text-embedding-3-small", baseUrl: "https://api.openai.com/v1" },
     supabaseUrl: env.SUPABASE_URL ?? "",
     supabaseSecretKey: env.SUPABASE_SECRET_KEY ?? "",
-    chat: { perClientPerDay: int(env.CHAT_PER_CLIENT_PER_DAY, 20), totalPerDay: int(env.CHAT_TOTAL_PER_DAY, 3000) },
+    chat: { perClientPerDay: int(env.CHAT_PER_CLIENT_PER_DAY, 20), totalPerDay: int(env.CHAT_TOTAL_PER_DAY, 3000), searchesPerDay: int(env.CHAT_SEARCHES_PER_DAY, 100), proxySecret: env.CHAT_PROXY_SECRET ?? "" },
     ranking: DEFAULT_RANKING,
   };
 }

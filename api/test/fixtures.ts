@@ -1,3 +1,4 @@
+import type Anthropic from "@anthropic-ai/sdk";
 import { inject } from "vitest";
 import { createApp } from "../src/app.ts";
 import type { RemoveLogin } from "../src/auth.ts";
@@ -76,10 +77,10 @@ export const vec = (...head: number[]) => Array.from({ length: 1536 }, (_, i) =>
 
 export const sqlForTests = (): Sql => connect(inject("dbUrl"), { max: 4 });
 
-export const resetDb = (sql: Sql) => sql`truncate movie, person, provider, app_user, chat_log, deleted_account cascade`;
+export const resetDb = (sql: Sql) => sql`truncate movie, person, provider, app_user, chat_log, chat_usage, deleted_account cascade`;
 
 /** Everything wired against the test database, with the model and embeddings stubbed. Sign-in accepts a token that is just a user id. */
-export function testApp(sql: Sql, overrides: { intent?: IntentParser; embeddings?: EmbeddingClient; cronSecret?: string; awards?: Awards; removeLogin?: RemoveLogin } = {}) {
+export function testApp(sql: Sql, overrides: { intent?: IntentParser; embeddings?: EmbeddingClient; cronSecret?: string; awards?: Awards; removeLogin?: RemoveLogin; anthropic?: Anthropic } = {}) {
   const cfg = loadConfig({});
   // no awards unless a test brings its own, so the real file never leaks into expectations
   const services = buildServices(cfg, sql, { ...overrides, awards: overrides.awards ?? new Awards({ built: "", films: {} }) });
@@ -104,6 +105,43 @@ export function testApp(sql: Sql, overrides: { intent?: IntentParser; embeddings
     return { status: res.status, json };
   };
   return { cfg, services, app, call, get: (p: string, as?: string) => call("GET", p, { as }) };
+}
+
+/** One round of a scripted model: what it writes, and the tools it calls. An Error makes the round fail. */
+/** blocks: a reply in several pieces, as with a web search. Each is [block type, its text]. */
+export type Round = { text?: string; blocks?: [string, string?][]; tools?: [string, Record<string, unknown>][] } | Error;
+
+/** Stands in for Claude: each request takes the next scripted round. Records what was asked and what the tools answered. */
+export function fakeClaude() {
+  const script: Round[] = [];
+  const requests: any[] = [];
+  const client = {
+    messages: {
+      stream: (params: any) => {
+        requests.push(structuredClone(params));
+        const round = script.shift() ?? {};
+        const on: Record<string, (x: any) => void> = {};
+        const onText = (d: string) => on.text?.(d);
+        return {
+          on: (event: string, fn: (x: any) => void) => void (on[event] = fn),
+          finalMessage: async () => {
+            if (round instanceof Error) throw round;
+            if (round.text) onText(round.text);
+            for (const [type, text] of round.blocks ?? []) {
+              on.streamEvent?.({ type: "content_block_start", content_block: { type } });
+              if (text) onText(text);
+            }
+            const content = [...(round.text ? [{ type: "text", text: round.text }] : []), ...(round.tools ?? []).map(([name, input], i) => ({ type: "tool_use", id: `t${requests.length}_${i}`, name, input }))];
+            const searches = (round.blocks ?? []).filter(([type]) => type === "server_tool_use").length;
+            return { content, stop_reason: round.tools?.length ? "tool_use" : "end_turn", usage: { input_tokens: 100, output_tokens: 10, server_tool_use: { web_search_requests: searches } } };
+          },
+        };
+      },
+    },
+  };
+  /** What the tools sent back to the model in answer to the given request (1 is the second request). */
+  const results = (request: number) => (requests[request]?.messages.at(-1)?.content ?? []).map((r: any) => JSON.parse(r.content));
+  return { script, requests, results, client: client as unknown as Anthropic };
 }
 
 /** Stores a film as the ingest would. */

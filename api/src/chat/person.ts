@@ -45,7 +45,10 @@ export const NO_ONE: PersonContext = { region: "CA", languages: [], services: []
 /** Enough positive reactions that taste is worth ranking by. */
 export const personalised = (me: PersonContext) => me.taste != null && me.taste.positive >= 2;
 
-const MAX_REACTIONS = 600;
+/** How many reactions taste is learned from, newest first. Everything seen is still left out, however far back. */
+const MAX_SIGNALS = 600;
+/** A ceiling on what a browser may send; no real library reaches it. */
+const MAX_LIBRARY = 20_000;
 
 /** Turns what the browser sent (or what the database holds) into a PersonContext. Uses the same signal weights as accounts (love +1, worth it +0.6, saved +0.3, not for me -0.8). */
 export class PersonContexts {
@@ -79,13 +82,12 @@ export class PersonContexts {
     const region = typeof p.region === "string" && /^[A-Za-z]{2}$/.test(p.region) ? p.region.toUpperCase() : "CA";
     const languages = [...new Set((p.languages ?? []).filter((l) => l === "en" || l === "hi"))];
     const services = (p.services ?? []).filter((s) => typeof s === "number").slice(0, 40);
-    const library = (Array.isArray(p.library) ? p.library : []).filter((r) => r && typeof r.id === "number").slice(0, MAX_REACTIONS);
+    const library = (Array.isArray(p.library) ? p.library : []).filter((r) => r && typeof r.id === "number").slice(0, MAX_LIBRARY);
     const prefs = preferencesOf(p.preferences);
     if (!library.length) return { region, languages, services, taste: null, seen: new Set(), saved: new Set(), loved: [], passed: [], reactions: 0, prefs };
 
-    const features = await this.store.features(library.map((r) => r.id));
     const now = Date.now();
-    const signals: Signal[] = [];
+    const weighted: { r: Reaction; w: number }[] = [];
     const seen = new Set<number>();
     const saved = new Set<number>();
     const lovedIds: number[] = [];
@@ -95,14 +97,18 @@ export class PersonContexts {
       const love = r.rating === "love" || r.verdict === 3;
       const pass = r.rating === "pass" || r.verdict === 0;
       const w = (love ? 1 : 0) + (pass ? -0.8 : 0) + (r.verdict === 2 ? 0.6 : 0) + (r.saved === true ? 0.3 : 0);
-      const age = r.at == null ? 0 : Math.max(0, (now - r.at) / 86_400_000);
-      const f = features.get(r.id);
-      if (f && w !== 0) signals.push({ film: f, weight: w, ageDays: age });
+      if (w !== 0 && weighted.length < MAX_SIGNALS) weighted.push({ r, w });
       // Loving or rating a film means they have seen it, so it is never offered again.
       if (r.watched === true || love || pass || r.verdict != null) seen.add(r.id);
       if (r.saved === true) saved.add(r.id);
       if (love && lovedIds.length < 8) lovedIds.push(r.id);
       if (pass && passedIds.length < 5) passedIds.push(r.id);
+    }
+    const features = await this.store.features(weighted.map((x) => x.r.id));
+    const signals: Signal[] = [];
+    for (const { r, w } of weighted) {
+      const film = features.get(r.id);
+      if (film) signals.push({ film, weight: w, ageDays: r.at == null ? 0 : Math.max(0, (now - r.at) / 86_400_000) });
     }
     const taste = signals.length ? learn(signals) : null;
     const names = await this.titles([...lovedIds, ...passedIds]);

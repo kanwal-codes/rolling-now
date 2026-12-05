@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { streamSSE } from "hono/streaming";
 import { getConnInfo } from "@hono/node-server/conninfo";
@@ -6,7 +6,8 @@ import type { Verify } from "./auth.ts";
 import { likeEscape } from "./catalog/catalog.ts";
 import { GENRES } from "./chat/criteria.ts";
 import { history, type AgentRequest, type Card, type Sink } from "./chat/agent.ts";
-import { offTopic, REFUSAL_CHIPS } from "./chat/guard.ts";
+import { crisisReply, inDistress, offTopic, REFUSAL_CHIPS } from "./chat/guard.ts";
+import type { Client } from "./chat/limits.ts";
 import { emptyCriteria } from "./chat/criteria.ts";
 import { HttpError, badRequest, notFound } from "./http.ts";
 import { refresh } from "./refresh.ts";
@@ -29,6 +30,8 @@ async function body(c: Context): Promise<Record<string, any>> {
   if (!isObject(v)) throw badRequest("The request body must be a JSON object");
   return v;
 }
+
+const same = (given: string, want: string) => Buffer.byteLength(given) === Buffer.byteLength(want) && timingSafeEqual(Buffer.from(given), Buffer.from(want));
 
 /** An optional whole-number parameter; anything else is a 400. */
 function int(v: string | undefined, name: string): number | null {
@@ -70,9 +73,7 @@ export function createApp(s: Services, verify: Verify, cronSecret = "") {
 
   // The nightly refresh, called by Vercel Cron with "Authorization: Bearer $CRON_SECRET". Off when CRON_SECRET is not set. It sits before the sign-in check below, which would take that bearer for a login token.
   app.get("/api/jobs/refresh", async (c) => {
-    const given = Buffer.from(c.req.header("authorization") ?? "");
-    const want = Buffer.from(`Bearer ${cronSecret}`);
-    if (!cronSecret || given.length !== want.length || !timingSafeEqual(given, want)) return c.json({ status: 401, message: "Not allowed." }, 401);
+    if (!cronSecret || !same(c.req.header("authorization") ?? "", `Bearer ${cronSecret}`)) return c.json({ status: 401, message: "Not allowed." }, 401);
     return c.json(await refresh(s, 200_000));
   });
 
@@ -195,15 +196,34 @@ export function createApp(s: Services, verify: Verify, cronSecret = "") {
 
   // ---- chat
 
-  const clientKey = (c: Context<Env>) => {
+  /** The signed-in person's id, or null: also for a token that is valid but not one of our accounts. */
+  const userOf = (c: Context<Env>) => {
+    const sub = c.get("claims")?.sub;
+    return sub && UUID.test(sub) ? sub : null;
+  };
+
+  const address = (c: Context<Env>) => {
     const forwarded = c.req.header("x-forwarded-for");
-    // ponytail: trusts X-Forwarded-For, which is right only behind our own proxy. A spoofed header just buys more free messages; the global cap still holds.
+    // ponytail: trusts X-Forwarded-For, which Vercel overwrites with the real caller. Elsewhere a spoofed header buys more free messages; the total cap still holds.
     if (forwarded && forwarded.trim() !== "") return forwarded.split(",")[0].trim();
     try {
       return getConnInfo(c).remote.address ?? "unknown";
     } catch {
       return "unknown"; // not running under the Node server (tests, Vercel): everyone without the header shares one allowance
     }
+  };
+
+  /**
+   * Who to count a message against: the account when signed in; else a visitor the web app vouches for (it holds CHAT_PROXY_SECRET), by their address,
+   * scrambled before it is stored. Otherwise only the address that reached us is known, and for visitors coming through the web app that is the web app's own.
+   */
+  const clientOf = (c: Context<Env>): Client => {
+    const user = userOf(c);
+    if (user) return { key: `user:${user}` };
+    const secret = s.cfg.chat.proxySecret;
+    const visitor = c.req.header("x-visitor-ip")?.trim();
+    if (secret && visitor && same(c.req.header("x-proxy-secret") ?? "", secret)) return { key: `visitor:${createHmac("sha256", secret).update(visitor).digest("base64url")}` };
+    return { key: `address:${address(c)}`, shared: true };
   };
 
   /**
@@ -216,20 +236,24 @@ export function createApp(s: Services, verify: Verify, cronSecret = "") {
     const last = Array.isArray(b.messages) ? b.messages[b.messages.length - 1] : null;
     if (!last || typeof last.text !== "string" || last.text.trim() === "" || last.text.length > 400) throw new HttpError(400, "the last message must be 1 to 400 characters");
     if (!s.agent.enabled) throw new HttpError(503, "Chat is not configured");
-    const refusal = offTopic(last.text);
-    if (refusal) {
-      // not about films: answered here, without the model and without using up a message
-      return streamSSE(c, async (stream) => {
-        await stream.writeSSE({ event: "text", data: JSON.stringify({ delta: refusal }) });
-        await stream.writeSSE({ event: "suggestions", data: JSON.stringify(REFUSAL_CHIPS) });
+    /** A fixed reply, answered here without the model. */
+    const fixed = (text: string, chips: string[]) =>
+      streamSSE(c, async (stream) => {
+        await stream.writeSSE({ event: "text", data: JSON.stringify({ delta: text }) });
+        await stream.writeSSE({ event: "suggestions", data: JSON.stringify(chips) });
         await stream.writeSSE({ event: "done", data: "{}" });
       });
-    }
-    s.limits.check(clientKey(c));
-    // Signed in: the guide reads their saved library and taste from the database. Not one of our tokens: a visitor.
-    const sub = c.get("claims")?.sub;
-    const user = sub && UUID.test(sub) ? sub : null;
+    const refusal = offTopic(last.text);
+    if (refusal) return fixed(refusal, REFUSAL_CHIPS); // not about films, and does not use up a message
     history(b.messages); // a conversation that does not end with the person's own message is a 400, not a stream
+    try {
+      await s.limits.check(clientOf(c));
+    } catch (e) {
+      if (inDistress(last.text)) return fixed(crisisReply(last.text), []); // never answered with "come back tomorrow"
+      throw e;
+    }
+    // Signed in: the guide reads their saved library and taste from the database. Not one of our tokens: a visitor.
+    const user = userOf(c);
 
     return streamSSE(c, async (stream) => {
       let chain: Promise<unknown> = Promise.resolve();
@@ -248,7 +272,8 @@ export function createApp(s: Services, verify: Verify, cronSecret = "") {
       stream.onAbort(() => abort.abort());
       const timeout = setTimeout(() => abort.abort(), 120_000);
       try {
-        await s.agent.run(b, user, sink, abort.signal);
+        const t = await s.agent.run(b, user, sink, abort.signal);
+        console.log(`chat turn: ${t.rounds} rounds, ${t.inputTokens} tokens in, ${t.outputTokens} out, ${t.searches} searches, ${t.ms} ms${t.fellBack ? ", fell back" : ""}`); // never what was typed
         send("done", {});
       } catch (e) {
         if (!abort.signal.aborted) {
@@ -267,10 +292,11 @@ export function createApp(s: Services, verify: Verify, cronSecret = "") {
   app.post("/api/chat", async (c) => {
     const b = await chatBody(c);
     if (typeof b.message !== "string" || b.message.trim() === "" || b.message.length > 400) throw new HttpError(400, "message must be 1 to 400 characters");
+    if (inDistress(b.message)) return c.json(await s.chat.handle(b)); // the fixed reply, even with no model or no messages left
     if (!s.chat.enabled) throw new HttpError(503, "Chat is not configured");
     const refusal = offTopic(b.message);
     if (refusal) return c.json({ criteria: emptyCriteria(), reply: refusal, results: [], clarification: null, notes: [] });
-    s.limits.check(clientKey(c));
+    await s.limits.check(clientOf(c));
     return c.json(await s.chat.handle(b));
   });
 
@@ -279,7 +305,7 @@ export function createApp(s: Services, verify: Verify, cronSecret = "") {
     const b = await chatBody(c);
     if (!isObject(b.criteria)) throw new HttpError(400, "criteria are required");
     if (!s.chat.enabled) throw new HttpError(503, "Chat is not configured");
-    s.limits.check(clientKey(c));
+    await s.limits.check(clientOf(c));
     return c.json(await s.chat.search(b));
   });
 
