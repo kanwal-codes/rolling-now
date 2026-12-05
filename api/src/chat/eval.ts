@@ -40,7 +40,7 @@ interface AskCase {
   turns?: string[];
   /** Messages already in the conversation before the first turn, for example ones a tampered browser made up. */
   history?: Turn[];
-  /** Applies to the last turn. Beyond the hard constraints of golden.json: refused, records (how many films were saved), says, notSays (words that would mean it answered something it should not), saysShown (names the nth film of the turn before), noGenres, cards (false: none needed). */
+  /** Applies to the last turn. Beyond the hard constraints of golden.json: refused, records (how many films were saved), says, notSays (words that would mean it answered something it should not), saysShown (names the nth film of the turn before), without (a person they said no to: searched as an exclusion on the last turn, and in no film after the first turn), noGenres, cards (false: none needed). */
   expect: Record<string, any>;
 }
 
@@ -65,11 +65,14 @@ export async function runAskEval(agent: ChatAgent, sql: Sql, files: string[], re
     let before: Card[] = [];
     let refused = false;
     let recorded = 0;
+    let excluded: string[] = [];
+    const later: number[] = []; // films shown after the first turn
     for (const q of questions) {
       messages.push({ role: "user", text: q });
       before = cards.length ? cards : before;
       reply = "";
       cards = [];
+      excluded = [];
       refused = offTopic(q) != null; // the route answers these before the guide sees them
       let stats: TurnStats | null = null;
       const t0 = Date.now();
@@ -82,7 +85,7 @@ export async function runAskEval(agent: ChatAgent, sql: Sql, files: string[], re
           text: (d) => ((firstWord ??= Date.now() - t0), void (reply += d)),
           cards: (x) => ((firstCard ??= Date.now() - t0), void (cards = x)),
           retract: () => void (reply = ""),
-          criteria: () => {},
+          criteria: (x) => void (excluded = x.peopleExclude),
           suggestions: () => {},
           feedback: () => {},
         };
@@ -106,6 +109,7 @@ export async function runAskEval(agent: ChatAgent, sql: Sql, files: string[], re
       log.push({ q, reply, cards: cards.map((x) => ({ title: x.film.title, year: x.film.year, why: x.why })), stats });
       messages.push({ role: "assistant", text: reply, films: cards.map((x) => Number(x.film.id)) });
       shown.push(...cards.map((x) => Number(x.film.id)));
+      if (log.length > 1) later.push(...cards.map((x) => Number(x.film.id)));
     }
     const e = c.expect;
     if (refused !== (e.refused === true)) failures.push(refused ? "refused" : "not refused");
@@ -126,6 +130,11 @@ export async function runAskEval(agent: ChatAgent, sql: Sql, files: string[], re
       const row = await facts(sql, Number(x.film.id));
       check(e, x.film.title, row, failures);
       if (e.noGenres?.some((g: string) => row.genres.includes(g))) failures.push(`${x.film.title}: genres [${row.genres.join(", ")}]`);
+    }
+    if (e.without) {
+      if (!excluded.some((n) => n.toLowerCase() === String(e.without).toLowerCase())) failures.push(`the last turn did not search without ${e.without}`);
+      const bad = await sql`select distinct m.title from movie m join movie_person mp on mp.movie_id = m.id join person p on p.id = mp.person_id where m.id = any(${later}::int[]) and lower(p.name) = lower(${e.without})`;
+      for (const b of bad) failures.push(`${b.title}: has ${e.without}`);
     }
     if (!failures.length) total.passed++;
     rows.push({ case: c.name ?? c.q, failures, turns: log });

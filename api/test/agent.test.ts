@@ -137,6 +137,28 @@ describe("when Claude cannot answer", () => {
   });
 });
 
+describe("someone they said no to", () => {
+  const said = (name: string) => ({ people_exclude: [name] });
+  const titles = (i: number) => claude.results(i)[0].results.map((f: any) => f.title);
+
+  it("is left out of the search, even if the guide also asks for them", async () => {
+    await turn("no Director 2004", [{ tools: [["search_movies", { people: ["Director 2004"], ...said("Director 2004") }]] }, { text: "Here." }]);
+    expect(titles(1)).toContain("Spirited");
+    expect(titles(1)).not.toContain("Spider-Man");
+  });
+
+  it("is not shown by way of a film looked up by name", async () => {
+    const got = await turn("no Director 2004", [{ tools: [["search_movies", said("Director 2004")], ["movie_details", { title: "Spider-Man" }]] }, { text: "Here.", tools: [["show_movies", { items: [{ id: 2004, why: "x" }, { id: 2005, why: "y" }] }]] }, {}]);
+    expect(got.cards).toEqual(["Spirited"]);
+  });
+
+  it("a name nobody has is reported, not claimed as left out", async () => {
+    await turn("no Zzyzx Qwerty", [{ tools: [["search_movies", said("Zzyzx Qwerty")]] }, { text: "Here." }]);
+    expect(claude.results(1)[0].notes.join(" ")).toContain("nothing was left out");
+    expect(titles(1)).toContain("Spider-Man");
+  });
+});
+
 describe("paid web searches", () => {
   const offered = (i: number) => claude.requests[i].tools.some((x: any) => x.name === "web_search");
 

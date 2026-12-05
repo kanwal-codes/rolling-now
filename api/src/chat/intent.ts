@@ -8,7 +8,7 @@ You never name or recommend films yourself; you only fill in the fields.
 
 Fields:
 - intent_type: "search" for a normal request; "surprise" for "surprise me" or "anything"; "similar_to" when they name a film they want something like (put its title in similar_to_title); "refine" when the previous criteria are given and the message adjusts them; "clarify" only when the message gives nothing to search on at all (then write one short question in clarification).
-- Hard filters (strict): languages (hi, en), genres_include, genres_exclude, runtime_min/runtime_max in minutes, year_min/year_max, certification_max (G, PG, PG-13, R, NC-17; use PG for "family friendly" or "with kids"), people (actor or director names they mention).
+- Hard filters (strict): languages (hi, en), genres_include, genres_exclude, runtime_min/runtime_max in minutes, year_min/year_max, certification_max (G, PG, PG-13, R, NC-17; use PG for "family friendly" or "with kids"), people (actor or director names whose films they want), people_exclude (actors or directors they do not want: "no Ryan Reynolds"; never put those in people).
 - Soft preferences (scored, not strict): moods from the allowed list, energy_max (1 calm to 3 high), emotional_intensity_max (1 light to 5 devastating), romance_level_min (0 to 3), humor, suspense_max (0 to 3), ending, context, and vibe_text.
 - vibe_text: a short phrase describing the feel they want, in plain words, for example "gentle, feel-good romance for a tired evening". Always write it when they describe a feeling.
 - avoid_text: what they do not want, in plain words. Also reflect it in the numeric fields where you can: "not sad" or "nothing depressing" means emotional_intensity_max 2 and no melancholic mood; "not scary" means suspense_max 1 and genres_exclude Horror.
@@ -36,6 +36,7 @@ export function schema(): Record<string, unknown> {
     year_max: nullableInt(),
     certification_max: { type: "string", enum: withNone(CERTIFICATIONS) },
     people: { type: "array", items: { type: "string" } },
+    people_exclude: { type: "array", items: { type: "string" } },
     moods: enumArray(MOODS),
     energy_max: nullableInt(),
     emotional_intensity_max: nullableInt(),
