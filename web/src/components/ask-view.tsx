@@ -6,6 +6,7 @@ import { Suspense, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowUp, ArrowsClockwise, Clock, Sparkle, X } from "@phosphor-icons/react";
 import { askCriteria, askMessage } from "@/app/actions";
+import { crisisReply, inDistress } from "@/lib/distress";
 import { emptyCriteria, uiMoods, type AskError, type AskResponse, type AskResult, type Criteria } from "@/lib/ask-types";
 import { askPerson, streamAsk, type AgentCard } from "@/lib/ask-stream";
 import { useAccount } from "@/lib/account";
@@ -23,7 +24,7 @@ const starters = ["Something cozy and short", "A romance, nothing sad", "Funny, 
 const SHOW_FILTERS = false;
 const tidy = (r: string) => r.replace(/^(genre|mood): /, "").replace(/^./, (c) => c.toUpperCase());
 
-type Turn = { from: "me" | "app"; text: string };
+type Turn = { from: "me" | "app"; text: string; films?: string[] };
 
 const toResult = (c: AgentCard): AskResult => ({ film: c.film, explanation: c.why, reasons: c.reasons, moods: c.moods, streamingOn: c.streamingOn, mine: c.onYourServices });
 
@@ -137,11 +138,14 @@ export function AskView() {
   const last = turns[turns.length - 1];
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
-  }, [turns.length, last?.text.length, chips.length]);
+  }, [turns.length, last?.text.length, chips.length, busy]); // busy: the suggested replies only appear once it clears
 
   /** Sets the text of the newest app message, adding one if the last message is the person's. */
   const say = (fn: (t: string) => string) =>
-    setTurns((t) => (t.length && t[t.length - 1].from === "app" ? [...t.slice(0, -1), { from: "app", text: fn(t[t.length - 1].text) }] : [...t, { from: "app", text: fn("") }]));
+    setTurns((t) => (t.length && t[t.length - 1].from === "app" ? [...t.slice(0, -1), { ...t[t.length - 1], text: fn(t[t.length - 1].text) }] : [...t, { from: "app", text: fn("") }]));
+
+  /** Remembers which cards came with the newest reply, so "the second one" can be asked about next. */
+  const shownWith = (films: string[]) => setTurns((t) => (t.length && t[t.length - 1].from === "app" ? [...t.slice(0, -1), { ...t[t.length - 1], films }] : [...t, { from: "app", text: "", films }]));
 
   // The one-shot answer, used when the conversational guide is not available (no api, no key) and by removing a filter chip.
   const apply = (res: AskResponse | AskError) => {
@@ -151,6 +155,7 @@ export function AskView() {
     setBatch((b) => b + 1);
     setAwaiting(false);
     setSeen((s) => [...s, ...res.results.map((r) => r.film.id)]);
+    shownWith(res.results.map((r) => r.film.id));
     setHidden([]);
     setChips(res.clarification ? ["Make me laugh", "Something tense", "A date night film", "Under 90 minutes", "Surprise me"] : []);
     say(() => [res.reply, ...res.notes].join("\n\n"));
@@ -165,10 +170,11 @@ export function AskView() {
     setChips([]);
     setBusy(true);
     setAwaiting(true);
+    const failed = (e: string) => (inDistress(m) ? crisisReply(m) : e); // an error never stands in for the crisis lines
     const ctl = new AbortController();
     abort.current = ctl;
     const body = {
-      messages: history.slice(-12).map((t) => ({ role: t.from === "me" ? "user" : "assistant", text: t.text })),
+      messages: history.slice(-12).map((t) => ({ role: t.from === "me" ? "user" : "assistant", text: t.text, films: t.films?.map(Number) })),
       person: askPerson(lib, settings),
       excludeIds: [...seen, ...hidden].map(Number).filter(Number.isFinite),
     };
@@ -181,6 +187,7 @@ export function AskView() {
           setBatch((b) => b + 1);
           setAwaiting(false);
           setSeen((s) => [...s, ...cards.map((c) => c.film.id)]);
+          shownWith(cards.map((c) => c.film.id));
           setHidden([]);
         },
         onCriteria: setCriteria,
@@ -194,12 +201,12 @@ export function AskView() {
           if (f.prefs) settingsStore.setPrefs(f.prefs);
           toast({ key: "chat-feedback", text: f.text });
         },
-        onError: (e) => say((t) => (t ? `${t}\n\n${e}` : e)),
+        onError: (e) => say((t) => (t ? `${t}\n\n${failed(e)}` : failed(e))),
       },
       ctl.signal,
     );
     if (status === "unavailable") apply(await askMessage(m, started ? criteria : null, hidden));
-    else if (status !== "ok") say(() => status.message);
+    else if (status !== "ok") say(() => failed(status.message));
     setBusy(false);
     setAwaiting(false);
   };
@@ -378,7 +385,7 @@ export function AskView() {
         ) : (
           <div className="flex h-full items-center">
             <p className="max-w-[18ch] text-balance text-5xl font-extralight leading-[1.1] tracking-tight text-white/25">
-              {started ? "Nothing here yet. Try loosening a filter." : "Your picks will show up here."}
+              Your picks will show up here.
             </p>
           </div>
         )}

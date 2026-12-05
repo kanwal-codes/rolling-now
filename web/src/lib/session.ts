@@ -7,6 +7,13 @@ const REFRESH = "rn_refresh";
 
 export const apiBase = () => process.env.API_URL?.replace(/\/$/, "");
 
+/** Tells the api which visitor this is, for the chat's daily limit. Vercel replaces x-forwarded-for between the two apps, so the address travels in its own header with a secret only they hold. */
+export function visitorHeaders(incoming: { get(name: string): string | null }): Record<string, string> {
+  const secret = process.env.CHAT_PROXY_SECRET;
+  const ip = incoming.get("x-forwarded-for")?.split(",")[0].trim();
+  return secret && ip ? { "x-visitor-ip": ip, "x-proxy-secret": secret } : {};
+}
+
 const expiry = (jwt: string): number => {
   try {
     return (JSON.parse(Buffer.from(jwt.split(".")[1], "base64url").toString()) as { exp?: number }).exp ?? 0;

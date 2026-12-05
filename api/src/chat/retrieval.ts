@@ -13,6 +13,22 @@ export interface Availability {
   providers: number[];
 }
 
+export interface TitleRef {
+  id: number;
+  title: string;
+  year: number;
+}
+
+export interface TitleMatch {
+  /** Films whose title is the one typed, ignoring case, accents and punctuation. Only the preferred ones when any of them match. */
+  exact: TitleRef[];
+  /** The nearest title when nothing matches exactly: good enough to offer, never to act on. */
+  close: TitleRef | null;
+}
+
+/** A title the way people type it. Only Latin accents are dropped: the marks in Hindi are part of the word. */
+export const plainTitle = (s: string) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, "and").replace(/[^\p{L}\p{M}\p{N}]+/gu, "");
+
 /** Hard filters in SQL, then either nearest by embedding (when there is a feeling to match) or most popular. Soft preferences are the ranker's job. */
 export class Retrieval {
   private readonly sql: Sql;
@@ -104,10 +120,21 @@ export class Retrieval {
     return missing;
   }
 
-  /** The catalogue film a title most likely refers to, or null. */
-  async resolveTitle(title: string): Promise<number | null> {
-    const [r] = await this.sql`select id from movie where title % ${title} or title ilike ${title} order by greatest(similarity(title, ${title}), case when title ilike ${title} then 0.6 else 0 end) desc, popularity desc nulls last limit 1`;
-    return r?.id ?? null;
+  /** The catalogue films a typed title refers to. "Dune (2021)" picks by year. preferred: films this conversation has already shown. */
+  async matchTitle(typed: string, preferred: Iterable<number> = []): Promise<TitleMatch> {
+    const [, name = typed.trim(), year] = typed.trim().match(/^(.*\S)\s*\((\d{4})\)$/) ?? [];
+    const mine = new Set(preferred);
+    const rows = await this.sql`
+      select id, title, original_title, coalesce(extract(year from release_date)::int, 0) as year,
+        greatest(similarity(title, ${name}), similarity(coalesce(original_title, ''), ${name})) as score
+      from movie where title % ${name} or lower(title) = lower(${name}) or lower(original_title) = lower(${name}) or id = any(${[...mine]}::int[])
+      order by (lower(title) = lower(${name})) desc, score desc, popularity desc nulls last limit 400`;
+    const key = plainTitle(name);
+    const ref = (r: (typeof rows)[number]): TitleRef => ({ id: r.id, title: r.title, year: r.year });
+    let exact = rows.filter((r) => key !== "" && (plainTitle(r.title) === key || plainTitle(r.original_title ?? "") === key) && (!year || r.year === Number(year)));
+    if (exact.some((r) => mine.has(r.id))) exact = exact.filter((r) => mine.has(r.id));
+    const close = exact.length ? undefined : rows.find((r) => r.score >= 0.3);
+    return { exact: exact.map(ref), close: close ? ref(close) : null };
   }
 
   async embeddingOf(movieId: number): Promise<number[] | null> {

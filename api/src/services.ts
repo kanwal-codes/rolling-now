@@ -1,6 +1,7 @@
 import { supabaseLoginRemover, type RemoveLogin } from "./auth.ts";
 import type { Awards } from "./catalog/awards.ts";
 import { Catalog } from "./catalog/catalog.ts";
+import type Anthropic from "@anthropic-ai/sdk";
 import { ChatAgent } from "./chat/agent.ts";
 import { Explainer } from "./chat/explainer.ts";
 import { IntentParser } from "./chat/intent.ts";
@@ -23,7 +24,7 @@ import { SocialService } from "./social/service.ts";
 import { UserService } from "./user/service.ts";
 
 /** Every part of the api, wired together once. The routes and the command-line jobs both start from here. */
-export function buildServices(cfg: Config, sql: Sql, overrides: { intent?: IntentParser; embeddings?: EmbeddingClient; llm?: LlmJson; awards?: Awards; removeLogin?: RemoveLogin } = {}) {
+export function buildServices(cfg: Config, sql: Sql, overrides: { intent?: IntentParser; embeddings?: EmbeddingClient; llm?: LlmJson; awards?: Awards; removeLogin?: RemoveLogin; anthropic?: Anthropic } = {}) {
   const tmdb = new TmdbClient(cfg.tmdb);
   const catalog = new Catalog(sql, tmdb, overrides.awards);
   const embeddings = overrides.embeddings ?? new EmbeddingClient(cfg.openai);
@@ -36,13 +37,13 @@ export function buildServices(cfg: Config, sql: Sql, overrides: { intent?: Inten
   const social = new SocialService(sql, catalog);
   const chat = new ChatService(overrides.intent ?? new IntentParser(llm), retrieval, new Explainer(llm), embeddings, catalog, sql, cfg.ranking);
   const people = new PersonContexts(sql, tasteStore, taste);
-  const agent = new ChatAgent(cfg.anthropic, chat, retrieval, catalog, people, sql, users);
-  const limits = new ChatLimits(cfg.chat.perClientPerDay, cfg.chat.totalPerDay);
+  const limits = new ChatLimits(sql, cfg.chat.perClientPerDay, cfg.chat.totalPerDay, cfg.chat.searchesPerDay);
+  const agent = new ChatAgent(cfg.anthropic, chat, retrieval, catalog, people, sql, users, limits, overrides.anthropic);
   const writer = new CatalogueWriter(sql);
   const sync = new CatalogueSync(tmdb, writer, cfg.regions);
   const enrichStore = new EnrichmentStore(sql);
   const enrich = new EnrichJobs(enrichStore, cfg, embeddings);
-  return { sql, cfg, tmdb, catalog, embeddings, feed, users, taste, chat, agent, limits, writer, sync, enrichStore, enrich, social };
+  return { sql, cfg, tmdb, catalog, embeddings, feed, users, taste, chat, people, agent, limits, writer, sync, enrichStore, enrich, social };
 }
 
 export type Services = ReturnType<typeof buildServices>;

@@ -1,5 +1,5 @@
 // Streams the conversational guide from the api to the browser. The api's address stays on the server; anything it cannot serve is passed on as a plain status so the page can fall back.
-import { apiBase, sessionToken } from "@/lib/session";
+import { apiBase, sessionToken, visitorHeaders } from "@/lib/session";
 
 export async function POST(req: Request) {
   const base = apiBase();
@@ -9,7 +9,7 @@ export async function POST(req: Request) {
   const send = (auth: string | null) =>
     fetch(`${base}/api/chat/stream`, {
       method: "POST",
-      headers: { "content-type": "application/json", accept: "text/event-stream", "x-forwarded-for": req.headers.get("x-forwarded-for") ?? "", ...(auth ? { authorization: `Bearer ${auth}` } : {}) },
+      headers: { "content-type": "application/json", accept: "text/event-stream", "x-forwarded-for": req.headers.get("x-forwarded-for") ?? "", ...visitorHeaders(req.headers), ...(auth ? { authorization: `Bearer ${auth}` } : {}) },
       body,
       cache: "no-store",
       signal: req.signal,

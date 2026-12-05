@@ -27,7 +27,8 @@ export function askPerson(library: Record<string, Entry>, settings: Settings) {
     services: settings.services,
     library: Object.values(library)
       .filter((e) => /^\d+$/.test(e.film.id))
-      .slice(0, 600)
+      .sort((a, b) => b.at - a.at) // the api learns taste from the newest and leaves out everything seen
+      .slice(0, 5000)
       .map((e) => ({ id: Number(e.film.id), saved: !!e.saved, watched: !!e.watched, verdict: e.verdict ?? null, rating: e.rating ?? null, at: e.at })),
   };
 }

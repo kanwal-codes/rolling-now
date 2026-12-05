@@ -180,13 +180,37 @@ describe("chat", () => {
     expect(clean.novelty).toBe("low");
   });
 
-  it("the limiter stops one client and then everyone", () => {
-    const limits = new ChatLimits(2, 3);
-    limits.check("a");
-    limits.check("a");
-    expect(() => limits.check("a")).toThrow(/used today/);
-    limits.check("b"); // third request overall
-    expect(() => limits.check("c")).toThrow(/resting/); // global cap
+  it("the limiter stops one person and then everyone", async () => {
+    const limits = new ChatLimits(sql, 2, 3, 1);
+    await limits.check({ key: "user:a" });
+    await limits.check({ key: "user:a" });
+    await expect(limits.check({ key: "user:a" })).rejects.toThrow(/used today/);
+    await limits.check({ key: "address:b", shared: true }); // third message overall
+    await expect(limits.check({ key: "user:c" })).rejects.toThrow(/resting/); // total cap
+    expect((await sql`select key, n from chat_usage order by key`).map((r) => [r.key, r.n])).toEqual([["all", 3], ["user:a", 2], ["user:c", 0]]);
+  });
+
+  it("limits hold across instances of the api, and under a burst", async () => {
+    const one = new ChatLimits(sql, 3, 100, 1);
+    const two = new ChatLimits(sql, 3, 100, 1);
+    const tries = await Promise.allSettled(Array.from({ length: 10 }, (_, i) => (i % 2 ? one : two).check({ key: "user:a" })));
+    expect(tries.filter((x) => x.status === "fulfilled")).toHaveLength(3);
+    expect(await one.maySearch()).toBe(true);
+    await one.searched(1);
+    expect(await two.maySearch()).toBe(false);
+  });
+
+  it("counts a vouched-for visitor by their own address, kept scrambled", async () => {
+    intent.parse.mockResolvedValue(crit({ languages: ["en"] }));
+    const withSecret = testApp(sql, { intent: intent as unknown as IntentParser, embeddings: embeddings as unknown as EmbeddingClient });
+    withSecret.cfg.chat.proxySecret = "s3cret";
+    const post = (headers: Record<string, string>) => withSecret.call("POST", "/api/chat", { body: { message: "english films" }, headers });
+    await post({ "x-visitor-ip": "203.0.113.9", "x-proxy-secret": "s3cret", "x-forwarded-for": "10.9.9.9" });
+    await post({ "x-visitor-ip": "203.0.113.10", "x-proxy-secret": "wrong", "x-forwarded-for": "10.9.9.9" }); // not vouched for
+    const keys = (await sql`select key from chat_usage order by key`).map((r) => r.key as string);
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).toMatch(/^visitor:[\w-]{40,}$/);
+    expect(keys.join()).not.toContain("203.0.113");
   });
 
   it("isVibe and summary read plainly", () => {

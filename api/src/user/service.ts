@@ -487,11 +487,12 @@ export class UserService {
     return { profile: await this.profile(user), library: await this.library(user), viewings, events, chats };
   }
 
-  /** Clears what we learned from this person's activity but keeps their library. */
+  /** Clears what we learned from this person's activity, and what they typed in the chat, but keeps their library. */
   async resetTaste(user: string) {
     await this.sql.begin(async (tx) => {
       await tx`delete from interaction where user_id = ${user}`;
       await tx`delete from user_taste where user_id = ${user}`;
+      await tx`delete from chat_log where user_id = ${user}`;
     });
   }
 

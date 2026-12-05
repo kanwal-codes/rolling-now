@@ -29,7 +29,7 @@ describe("nightly refresh", () => {
     expect((await get("/api/jobs/refresh", "s3cret")).status).toBe(401); // no secret configured: the route is off
     const ok = await cron.get("/api/jobs/refresh", "s3cret");
     expect(ok.status).toBe(200);
-    expect(ok.json).toEqual({ skipped: "TMDB_READ_TOKEN is not set" }); // the test app has no TMDB token
+    expect(ok.json).toEqual({ oldChats: 0, skipped: "TMDB_READ_TOKEN is not set" }); // the test app has no TMDB token
   });
 });
 

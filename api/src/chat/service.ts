@@ -6,6 +6,7 @@ import { badRequest } from "../http.ts";
 import type { EmbeddingClient } from "../enrich/embeddings.ts";
 import { CLARIFY, emptyCriteria, isEmptyRequest, sanitize, SEARCH, SURPRISE, withPreferences, type Criteria } from "./criteria.ts";
 import type { Explainer } from "./explainer.ts";
+import { crisisReply, inDistress, sensitive } from "./guard.ts";
 import type { IntentParser } from "./intent.ts";
 import { NO_ONE, personalised, type PersonContext } from "./person.ts";
 import { Ranker, type Candidate, type Scored } from "./ranker.ts";
@@ -17,6 +18,13 @@ export interface ChatRequest {
   message: string;
   criteria?: Partial<Criteria> | null;
   excludeIds?: number[] | null;
+}
+
+export interface Who {
+  me?: PersonContext;
+  user?: string | null;
+  /** Set when something said earlier in the conversation means this message must not be stored either. */
+  unlogged?: boolean;
 }
 
 export interface Result {
@@ -66,7 +74,10 @@ export class ChatService {
     return this.intent.enabled;
   }
 
-  async handle(req: ChatRequest): Promise<ChatResponse> {
+  /** who: the signed-in person and what we know about them, when the conversational guide falls back to this. */
+  async handle(req: ChatRequest, who: Who = {}): Promise<ChatResponse> {
+    // This path cannot judge how someone is doing, so words like these get a fixed reply: no films, no model, nothing stored.
+    if (inDistress(req.message)) return { criteria: emptyCriteria(), reply: crisisReply(req.message), results: [], clarification: null, notes: [] };
     const notes: string[] = [];
     const previous = req.criteria ? sanitize(req.criteria) : null;
     let c: Criteria;
@@ -77,7 +88,9 @@ export class ChatService {
       c = { ...emptyCriteria(), vibeText: req.message };
       notes.push("I could not fully understand that, so I searched by the feeling in your message.");
     }
-    return this.run(c, req.message, exclude(req.excludeIds), notes);
+    const hidden = exclude(req.excludeIds);
+    who.me?.seen.forEach((id) => hidden.add(id));
+    return this.run(c, req.message, hidden, notes, who);
   }
 
   /** Re-runs a search from edited criteria (the client removed a filter chip). No intent parsing; the criteria are sanitised first. */
@@ -87,17 +100,17 @@ export class ChatService {
     return this.run(c, summary(c, 0), exclude(req.excludeIds), []);
   }
 
-  private async run(c: Criteria, message: string, exclude: Set<number>, notes: string[]): Promise<ChatResponse> {
-    if ((c.intentType === CLARIFY || isEmptyRequest(c)) && !isVibe(message)) return this.clarify(c, message, exclude, notes);
+  private async run(c: Criteria, message: string, exclude: Set<number>, notes: string[], who: Who = {}): Promise<ChatResponse> {
+    if ((c.intentType === CLARIFY || isEmptyRequest(c)) && !isVibe(message)) return this.clarify(c, message, exclude, notes, who);
     if (isEmptyRequest(c) || c.intentType === CLARIFY) {
       // The model said "clarify" for a message that says something real. Models do this for feelings ("a warm hug after a terrible day"), so search by it.
       c = { ...c, intentType: SEARCH, vibeText: message, clarification: null };
     }
-    const found = await this.find(c, NO_ONE, exclude, notes, null);
+    const found = await this.find(c, who.me ?? NO_ONE, exclude, notes, null);
     if (!found.chosen.length) {
       return { criteria: found.criteria, reply: `I could not find films matching that. ${loosenHint(found.criteria)}`, results: [], clarification: null, notes };
     }
-    return this.respond(found.criteria, message, found.chosen, notes);
+    return this.respond(found.criteria, message, found.chosen, notes, who);
   }
 
   /**
@@ -108,18 +121,21 @@ export class ChatService {
     me.seen.forEach((id) => exclude.add(id));
     c = withPreferences(c, me.prefs); // what they told us they avoid, as defaults the request itself can override
     let query: number[] | null = null;
+    let feel = c.vibeText?.trim() ?? "";
     if (c.similarToTitle != null) {
-      const found = await this.retrieval.resolveTitle(c.similarToTitle);
-      if (found != null) {
-        exclude.add(found);
-        query = await this.retrieval.embeddingOf(found);
+      const { exact, close } = await this.retrieval.matchTitle(c.similarToTitle);
+      if (exact.length) {
+        exclude.add(exact[0].id);
+        query = await this.retrieval.embeddingOf(exact[0].id);
       } else {
-        notes.push(`I could not find a film called "${c.similarToTitle}".`);
+        // never swap in a look-alike: say so, and search by what the name suggests instead
+        notes.push(`I could not find a film called "${c.similarToTitle}".` + (close ? ` Did you mean ${close.title} (${close.year})?` : ""));
+        feel ||= `a film like ${c.similarToTitle}`;
       }
     }
-    if (query == null && c.vibeText && c.vibeText.trim() !== "" && this.embeddings.enabled) {
+    if (query == null && feel !== "" && this.embeddings.enabled) {
       try {
-        query = (await this.embeddings.embed([c.vibeText]))[0];
+        query = (await this.embeddings.embed([feel]))[0];
       } catch (e) {
         console.warn(`Could not embed the feeling: ${(e as Error).message}`);
       }
@@ -146,11 +162,11 @@ export class ChatService {
     return { criteria: c, chosen: surprise ? sample(ranked, RESULTS) : await this.pick(ranked) };
   }
 
-  private async clarify(c: Criteria, message: string, exclude: Set<number>, notes: string[]): Promise<ChatResponse> {
+  private async clarify(c: Criteria, message: string, exclude: Set<number>, notes: string[], who: Who): Promise<ChatResponse> {
     const popular = await this.retrieval.candidates(emptyCriteria(), [], null, exclude, false, false);
     const chosen = await this.pick(this.ranker.score(popular, emptyCriteria(), await this.retrieval.catalogueMean()));
     const question = c.clarification ?? "What are you in the mood for? A feeling, a genre, a language or a length all work.";
-    const done = await this.respond(c, message, chosen, notes);
+    const done = await this.respond(c, message, chosen, notes, who);
     return { criteria: done.criteria, reply: `${question} Meanwhile, here is what is popular.`, results: done.results, clarification: question, notes };
   }
 
@@ -162,7 +178,7 @@ export class ChatService {
     return this.ranker.diversify(withVectors, RESULTS);
   }
 
-  private async respond(c: Criteria, message: string, chosen: Scored[], notes: string[]): Promise<ChatResponse> {
+  private async respond(c: Criteria, message: string, chosen: Scored[], notes: string[], who: Who): Promise<ChatResponse> {
     const explanations = await this.explainer.explain(message, chosen);
     const ids = chosen.map((s) => s.candidate.id);
     const films = new Map((await this.catalog.films(ids)).map((f) => [f.id, f]));
@@ -171,20 +187,21 @@ export class ChatService {
       const film = films.get(String(s.candidate.id));
       if (film) results.push({ film, reasons: s.reasons, explanation: explanations.get(s.candidate.id) ?? null, moods: s.candidate.moods ?? [] });
     }
-    await this.log(message, c, ids);
+    if (!who.unlogged) await this.log(message, c, ids, who.user ?? null);
     return { criteria: c, reply: summary(c, results.length), results, clarification: null, notes };
   }
 
-  private async log(message: string, c: Criteria, ids: number[]) {
+  private async log(message: string, c: Criteria, ids: number[], user: string | null) {
+    if (sensitive(message, JSON.stringify(c))) return; // the criteria can repeat their words
     try {
-      await this.sql`insert into chat_log (message, criteria, result_ids) values (${message}, ${JSON.stringify(c)}::text::jsonb, ${ids}::int[])`;
+      await this.sql`insert into chat_log (user_id, message, criteria, result_ids) values (${user}, ${message}, ${JSON.stringify(c)}::text::jsonb, ${ids}::int[])`;
     } catch (e) {
       console.warn(`Could not write chat_log: ${(e as Error).message}`);
     }
   }
 }
 
-const exclude = (ids: number[] | null | undefined) => new Set((Array.isArray(ids) ? ids.filter((i) => typeof i === "number") : []).slice(0, 200));
+const exclude = (ids: number[] | null | undefined) => new Set((Array.isArray(ids) ? ids.filter((i) => typeof i === "number") : []).slice(-300));
 
 /** Surprise me: weighted random draw from the top 30 instead of a fixed top 8. */
 function sample(ranked: Scored[], n: number): Scored[] {

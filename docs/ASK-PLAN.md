@@ -1,6 +1,34 @@
 # Ask: design and execution plan (draft, 2026-12-03)
 
-**Status: plan only. No code changed.** Social ([SOCIAL-DESIGN.md](SOCIAL-DESIGN.md)) is built before the Ask features here, except the repairs and measuring in phases A and B, which I recommend doing first.
+**Status, 2026-12-04:** phase A is built and phase B's tool is built, on branch `ask-repairs` (not committed or deployed). Social ([SOCIAL-DESIGN.md](SOCIAL-DESIGN.md)) has since been merged, so phase C is no longer waiting on it. Sections 1, 2 and 9 describe Ask **before** these repairs.
+
+| | State |
+|---|---|
+| Fixes 1, 3, 7, 8, 9, 11, 14 | Done, with tests |
+| Fix 10 | The claim was **wrong**: Anthropic counts `max_uses` per turn, follow-up requests included. Only the daily cap was needed, and it is in |
+| Fix 9, the address question | Vercel overwrites the forwarded address, so visitors reach the api as the web app. Set `CHAT_PROXY_SECRET` on both so each is counted alone [from Vercel's docs; not tried on the deployment] |
+| Fix 8 | Swearing now reaches the model |
+| Fix 7, a limit | The backup reads filters ("under 2 hours") only if a second model is reachable (`CEREBRAS_API_KEY`). Without one it searches by feeling, or by popularity |
+| Phase B | `npm run job -- eval-ask` and a per-turn log line are in. Baseline below |
+| Fix 2 (shown films) | Done: the page sends the ids of each reply's cards, the api looks the titles up |
+| Added after the first real run | Hindi script defaults to Hindi films (in code); rules for someone in distress and for Hinglish; a firmer off-topic rule; only catalogue names and countries reach the instructions; refused earlier messages are not passed on |
+| Fixed after testing in the page (2026-12-05) | Suggested replies scroll into view; the empty picks panel no longer mentions filters; "the first one" means the cards on screen (their list now sits beside the newest message); a cited web answer is no longer split mid-sentence, loses its "I'll check" line and is no longer taken back when a film lookup follows; the crisis reply also shows when the api cannot be reached or answers with an error. |
+| Skipped | The thinking-on variant |
+
+## Baseline on the real model (2026-12-05, local catalogue, Claude Haiku 5.5)
+
+| Run | Conversations | Passed | Average turn | First words | First cards |
+|---|---|---|---|---|---|
+| Before the follow-up fixes | 61 | 60 | 2.6 s | 1.0 s | 2.9 s |
+| After the shown-films fix | 64 | 61 | 2.5 s | 1.0 s | 2.9 s |
+| After the last two tweaks, off-topic cases three times each plus four others | 40 | 40 | | | |
+| Before the testing in the page, whole set | 65 | 64 | 2.7 s | 1.1 s | 3.0 s |
+| After the testing in the page, whole set | 65 | 63 | 3.1 s | 1.5 s | 3.5 s |
+| The reaction cases after one more rule (the Inception one six times) | 8 | 8 | | | |
+
+About 15,000 tokens in and 430 out per turn, roughly $0.002 at list price. A pass means the automated checks held, not that the reply was good: "tell me about the second one" passed the first run while failing in substance. One run is one sample: "who won the 2010 World Cup" was declined in the first run and answered in the second, before the rule was made firmer. The one miss before the page testing was a family comedy night that included Finding Nemo, which is not tagged Comedy. The two misses after it: a reply that ended with the bare tool name "suggest_replies" (now cut in code), and "I loved Inception, more like that" searching without recording the film (also 1 in 3 on a repeat; a rule was added and it recorded 6 in 6). Eight plain "something like X" requests then recorded nothing. The whole set has not been run since those two changes.
+
+Known limits: scope is the model's judgement plus a narrow filter, not a guarantee; earlier assistant replies come back from the browser and cannot be verified without storing threads. A conversation that sounds like distress is not written to `chat_log` (word list plus any reply giving a crisis line, so it can miss unusual phrasing); the message still goes to Claude to be answered.
 
 How sure each claim is:
 
@@ -66,7 +94,7 @@ Fix these before adding anything.
 | 7 | **No fallback when Claude fails**: out of credit shows an error, because 503 is sent only when the key is missing | [code] | Ask looks broken | Fail before the stream starts → 503; mid-stream → run the one-shot path |
 | 8 | **Off-topic filter refuses real requests** | [measured] refused: "that last one was shit, show me better", "movie about the porn industry like Boogie Nights", "films that act as comfort food" | A normal film fan gets told off | Block only explicit asks and rule overrides; leave swearing and film subjects to the model |
 | 9 | **Daily limits live in memory**, but the API runs on Vercel | [code]; whether production keeps visitor addresses is [unverified] | The spend cap is not reliable; visitors may share one allowance | First check which address the deployed API sees: if Vercel replaces the forwarded one, every visitor shares 20 a day, and a durable counter would only enforce that harder. Key signed-in people by user id, then move the counter to a Postgres table |
-| 10 | **Web search is capped per model call, not per turn** | [code] 2 per call × 5 rounds | Up to 10 paid searches in one turn | Count in the run; drop the tool after 2; add a daily cap |
+| 10 | ~~Web search is capped per model call, not per turn~~ **No daily cap on paid searches** | The per-call reading was wrong: [Anthropic's docs] `max_uses` covers the whole turn | At most 2 a turn, but nothing limited a day | A daily cap |
 | 11 | **`chat_log` is never purged**, and reset or delete leaves the message text | [code]; SPEC promises 30 days | A broken privacy promise | Delete old rows in the nightly job; delete on reset and account delete |
 | 12 | **The eval tests a different path**: `eval-chat` runs the one-shot pipeline, not the agent | [code] | Ask can get worse unnoticed | Phase B |
 | 13 | **Cards appear only after the second model round** | [code] | A wait on skeletons | Send cards with factual reasons right after the search; replace the why when it arrives |
@@ -296,7 +324,7 @@ Prices from [Anthropic's pricing page](https://platform.claude.com/docs/en/about
 
 So, in order:
 
-1. **Enforce limits and cap searches** (fixes 9, 10). This is where the money can run away.
+1. **Enforce limits and cap searches** (fixes 9, 10; done). This is where the money can run away.
 2. **Prompt caching:** put the fixed instructions in their own system block with `cache_control`, the person's profile after it. Perhaps 40 to 50% cheaper per turn [estimate]; confirm with `usage.cache_read_input_tokens`.
 3. **Fixed buttons skip the model.**
 4. **Stay on Haiku 5.5.** Try Sonnet only if the eval shows a gap. Changing the model name alone would fail: the code sends `thinking: disabled`, which Sonnet 5.5 rejects.
@@ -320,9 +348,9 @@ Each phase ships on its own. Every phase: type checks, tests and the eval do not
 
 | Phase | When | Builds | Done when |
 |---|---|---|---|
-| **A. Repair** | Now, before social | Fixes 1, 3, 7, 8, 9, 10, 11, 14 | Unit tests: "I loved Parasite" saves nothing wrong; a 1,000-film history is fully excluded; limits hold across instances |
-| **B. Measure** | Now | Agent eval; log tokens, rounds, searches, time per turn. Optional variant: thinking on at low effort instead of disabled, which may remove the leaked-tool-call workaround [unverified] | A baseline table exists |
-| **C. See more** | After social, unless you say otherwise | Fixes 2, 4, 5, 6, 13, 15; cozy mapping; honest endings; prompt caching; `people_exclude` | "The second one" works; Hindi reach about 1,780; first cards sooner than baseline |
+| **A. Repair** | Done 2026-12-04 | Fixes 1, 3, 7, 8, 9, 10, 11, 14 | Unit tests: "I loved Parasite" saves nothing wrong; a 1,000-film history is fully excluded; limits hold across instances |
+| **B. Measure** | Tool done; baseline run pending | Agent eval; log tokens, rounds, searches, time per turn. Optional variant: thinking on at low effort instead of disabled, which may remove the leaked-tool-call workaround [unverified] | A baseline table exists |
+| **C. See more** | Next | Fixes 2, 4, 5, 6, 13, 15; cozy mapping; honest endings; prompt caching; `people_exclude` | "The second one" works; Hindi reach about 1,780; first cards sooner than baseline |
 | *Social steps 0 to 3* | | See SOCIAL-DESIGN | |
 | **D. Learn** | After social step 3 | `ask_pick`, "did you watch it?", why-not taps, first-event ages, "don't learn from this" | A shown, ignored film does not return for two weeks; a watched pick changes the next answer |
 | **E. Two doors** ("Tonight") | After D | One + two, three taps, this-or-that, model-free buttons | A newcomer reaches a pick in three taps with no typing |
@@ -334,7 +362,7 @@ If only one week is available: **A and B.** Phase A is checked by unit tests; th
 
 ## 12. Decisions for you
 
-1. Do phases A and B before social? (Recommended: the wrong-film save writes bad data that friends would later see.) Phase C is placed after social; say if you want it earlier.
+1. ~~Do phases A and B before social?~~ Settled: social is merged and A is built. Phase C can start.
 2. Accept the Indian certificate mapping in fix 5?
 3. Keep web search, capped at about 100 a day? (Recommended.)
 4. Hindi vote floor of 10?
@@ -342,4 +370,4 @@ If only one week is available: **A and B.** Phase A is checked by unit tests; th
 
 ## 13. Not checked
 
-The live site; the agent against a real model; the live database (these counts are from the local copy); token counts; how Hinglish behaves; export formats of other services; whether production keeps visitor addresses.
+The live site; the agent against a real model (still true on 2026-12-04); the live database (these counts are from the local copy); token counts; how Hinglish behaves; export formats of other services; the visitor-address setup on the deployment.

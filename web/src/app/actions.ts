@@ -8,7 +8,10 @@ export async function loadFilm(id: string) {
 
 import { parse, run, emptyLegacy, isBlank, isGreeting } from "@/lib/ask";
 import { apiPost } from "@/lib/api";
-import { fromLegacy, toLegacy, type AskError, type AskResponse, type Criteria } from "@/lib/ask-types";
+import { crisisReply, inDistress } from "@/lib/distress";
+import { headers } from "next/headers";
+import { visitorHeaders } from "@/lib/session";
+import { emptyCriteria, fromLegacy, toLegacy, type AskError, type AskResponse, type Criteria } from "@/lib/ask-types";
 
 const friendly = (status: number, message: string) =>
   status === 429 ? message || "Chat is busy right now. Try again later." : status === 400 ? "That message could not be used. Try rephrasing it." : "Chat is not available right now.";
@@ -30,15 +33,17 @@ async function offline(message: string | null, prev: Criteria | null): Promise<A
 
 /** A message from the person. With the api up this is Claude plus the catalogue; otherwise the offline engine. */
 export async function askMessage(message: string, prev: Criteria | null, excludeIds: string[]): Promise<AskResponse | AskError> {
-  const res = await apiPost<AskResponse>("/api/chat", { message, criteria: prev, excludeIds: excludeIds.map(Number).filter(Number.isFinite) });
+  const res = await apiPost<AskResponse>("/api/chat", { message, criteria: prev, excludeIds: excludeIds.map(Number).filter(Number.isFinite) }, visitorHeaders(await headers()));
   if (res?.ok) return res.data;
+  // Someone who may not be safe never gets films or an error in place of the crisis lines.
+  if (inDistress(message)) return { criteria: prev ?? emptyCriteria, reply: crisisReply(message), results: [], clarification: null, notes: [] };
   if (res && !res.ok && res.status !== 503) return { error: friendly(res.status, res.message) };
   return offline(message, prev);
 }
 
 /** Re-run with edited criteria (a chip removed), no language model involved. */
 export async function askCriteria(criteria: Criteria, excludeIds: string[]): Promise<AskResponse | AskError> {
-  const res = await apiPost<AskResponse>("/api/chat/search", { criteria, excludeIds: excludeIds.map(Number).filter(Number.isFinite) });
+  const res = await apiPost<AskResponse>("/api/chat/search", { criteria, excludeIds: excludeIds.map(Number).filter(Number.isFinite) }, visitorHeaders(await headers()));
   if (res?.ok) return res.data;
   if (res && !res.ok && res.status !== 503) return { error: friendly(res.status, res.message) };
   return offline(null, criteria);
